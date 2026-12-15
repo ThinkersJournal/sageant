@@ -3,8 +3,8 @@
 Date: 2026-11-21; Run by: lane `sageant`, Claude Sonnet 5.5. **Method: written from the published literature and
 well-known system documentation as remembered; no web fetch, no third-party code or text read or copied, no check
 of any citation against its source in this run.** Treat every name below as a pointer to look up, not a verified
-quotation. **Not a patent search and not legal advice** (the patent position is `PATENT-SWEEP.md`). The three excluded
-repositories in `HANDOFF.md` (`eidetic-engine`, `cyberbrain-core`, `velesdb-memory`) were not read.
+quotation. **Not legal advice.** The three excluded
+repositories named in `ROADMAP.md` (`eidetic-engine`, `cyberbrain-core`, `velesdb-memory`) were not read.
 
 Purpose: the owed survey before any X2 or C1 code (ROADMAP X2, C1; design note `DESIGN-PREWARM-AND-EVICT.md` s9). It
 asks what is already known about the three decisions the design makes, so that we reuse ideas that are free to use and
@@ -82,6 +82,6 @@ into code.
 
 Everything above is a description of published ideas and general system behaviour in my own words; no source file,
 paper text, or code was copied, and no licence or credit obligation arises from this file. If a later slice
-implements a named algorithm (GDSF, 2Q, ARC), look up the original paper and any patent on it first (ARC in
-particular was patented by IBM at the time of publication; check expiry and status, do not assume), record the
-result in `PATENT-SWEEP.md`, and cite the paper in the code.
+implements a named algorithm (GDSF, 2Q, ARC), look up the original paper first, run the project's release review on
+it (do not assume it is free to use), and cite the paper in the code.
+

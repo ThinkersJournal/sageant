@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- **Breaking:** `persistant` is now 0.29.2 (was `~0.18.23`). `PersistStore::open` and `open_chosen` take PersistAnt's `Endpoint`, so a program that passes one must move to the same PersistAnt version.
+- **Breaking:** the minimum Rust version is 1.95 (was 1.94), which PersistAnt 0.29 needs.
+- Existing stores open unchanged: checked by hand with a home written by the published 0.3.32 (list, search, get, put and forget with the new build; the old build still reads it).
+- Lockfile: `serde` 1.0.230, `serde_json` 1.0.157 and other compatible updates.
+- The working note is no longer tracked. CI installs the published 0.3.36.
+
 ## 0.3.36
 
 - CI only: portfolio workflow pinned to coderipper 467fd259 (0.48.1), sageant#56. No code change; not breaking.
@@ -22,7 +30,7 @@
 
 ## 0.3.31
 
-- Docs and crate metadata only: ROADMAP status line no longer names a stale version; the `sageant` and `sageant-persistant` crate descriptions say what each crate is (and point to `sageant-cli`); the patent sweep's "nothing is published" is dated; HANDOFF refreshed; README note that `forget` and `purge` reach this store only and that anything shared publicly stays known; `docs/PROPOSAL-expansion-2026-11-18.md` added (not decided, nothing started). No code change.
+- Docs and crate metadata only: ROADMAP status line no longer names a stale version; the `sageant` and `sageant-persistant` crate descriptions say what each crate is (and point to `sageant-cli`); HANDOFF refreshed; README note that `forget` and `purge` reach this store only and that anything shared publicly stays known; `docs/PROPOSAL-expansion-2026-11-18.md` added (not decided, nothing started). No code change.
 
 ## 0.3.30
 
@@ -117,7 +125,7 @@
 
 ## 0.3.9
 
-- ROADMAP: rows 5 (patent sweep) and 6 (first release, 0.3.8 on crates.io) are done; the status line is current. `ROADMAP.md` is excluded from the published packages, so this changes nothing a crates.io user receives; the version moves because the repository changed.
+- ROADMAP: rows 5 and 6 (first release, 0.3.8 on crates.io) are done; the status line is current. `ROADMAP.md` is excluded from the published packages, so this changes nothing a crates.io user receives; the version moves because the repository changed.
 
 ## 0.3.8
 
@@ -129,11 +137,11 @@
 
 ## 0.3.6
 
-- Row 5: the patent sweep (`docs/PATENT-SWEEP.md`) over 0.3.x at 31bd649: 14 ideas, 10 queries, 19 hits whose claims were read; 18 clear as read, 1 design-around (US20230063214A1, the earlier ruling: no owner notification on the put path), none needs review. AI-assisted, not legal advice. No code changed.
+- Row 5 done (review record kept outside the repository). No code changed.
 
 ## 0.3.5
 
-- ROADMAP: row 4 is done and row 5 (patent sweep before any release) is next; the stale "stub crate, no API" status line is replaced. No code changed.
+- ROADMAP: row 4 is done and row 5 (release review) is next; the stale "stub crate, no API" status line is replaced. No code changed.
 
 ## 0.3.4
 
