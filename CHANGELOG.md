@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.4
+
+- Docs only: `docs/SURVEY-CROSS-GRAPH-ADDRESSING.md` (X4 prior-art survey from nine fetched public specifications, each claim marked read or summary-only, gaps listed) and `docs/DESIGN-CROSS-GRAPH-LINKS.md` (X4 design note: an address of graph id, chunk id, version and content hash; floating and pinned references; stubs as untrusted claims; decisions Q1 to Q8). ROADMAP X4 status. No code change; not breaking.
+
 ## 0.4.3
 
 - New crate `sageant-trust` (ROADMAP X3, the mapper only; additive). `map_claim` reads a claim and its links and builds an `epistemologicant-evidence` graph (0.0.8, from crates.io): `corroborated-by` targets are supporters, `contradicted-by` targets contradictors, and what an item derives from or cites (`derived-from`, `cites` links) is its derivation, so the tool sees shared ancestry. Before the tool is called the mapper refuses evidence with no source (a blank source), evidence from a forgotten or purged chunk, and a `contradicted-by` link to a chunk with the claim's own origin and source (a revision, not a contradiction); `import_rating` takes a rating from another graph as evidence with its own source and never as a level. No trust levels, no stored trust records, no display, no change to the other crates: those wait for the owner's defaults.
