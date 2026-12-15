@@ -1,9 +1,13 @@
 # Changelog
 
-## 0.4.7
+## 0.4.8
 
 - X4, third release (the records): `PersistStore::graph_id()` mints this store's graph identity from random bytes on first use and keeps it (`m/graph`; opening and plain writes never mint one). `PersistStore::link_remote` links a chunk to a chunk in another graph (`Address`) with an optional `Stub` (label up to 120 bytes, snippet up to 400, NFC, passed through the secret screen like any write, untrusted text); `remote_links_from` and `remote_links_to` read them. Kinds `cites`, `related`, `corroborated-by` and `contradicted-by` only (`part-of` and `derived-from` are refused: their cycle check cannot see another graph); an address in this graph is refused (use `link`); at most 64 per chunk; one link per (source, kind, target lineage) whatever the pin. Records are `x/<from>/<kind>/<graph>/<chunk>` and `y/<graph>/<chunk>/<kind>/<from>`; `forget` and `purge` remove a chunk's own, overwriting like content. The audit entry says `remote <Kind>` and never holds the stub or the target. New core types `RemoteLink`, `Stub`, `MAX_REMOTE_LINKS`, `LinkKind::allows_remote`.
 - Store format: the marker is raised to 2 (`STORE_FORMAT`) only when a store's first remote link is made; a store that never makes one stays at 1 (`BASE_FORMAT`) and is still usable by 0.4.5 and later. **A build older than 0.4.5 does not check the marker and would not remove these records on `forget`: do not open a store holding remote links with one.** Nothing fetches, verifies or refreshes a stub yet, the MCP server and CLI have no way to make a remote link, and the in-memory store has no remote links (later X4 releases). Additive: new types and methods only.
+
+## 0.4.7
+
+- X3 levels (`sageant-trust`): `derive_level(policy, record, mapped, now)` gives a claim a `Level` (`low` < `doubtful` < `unproven` < `corroborated` < `well-corroborated`, or `unrated` outside the order) with its reasons, from the claim's source record (EpistemologicAnt's `SourceRecord`) and the independent evidence the mapper passed on. Evidence from the claim's own source counts nothing; a source's prior (including the owner's configured +1, never earned and gone once the source has a record) reaches `unproven` at most; only independent corroboration reaches `corroborated`; independent contradiction lowers the level; too little evidence is `unrated`, not a guess. `Policy::proposed()` holds the design note's starting values for the owner to change. Additive. Stored records and display are not here yet.
 
 ## 0.4.6
 
