@@ -29,7 +29,7 @@ The store is two SQLite files in your user data directory (`%LOCALAPPDATA%\sagea
 `~/Library/Application Support/sageant` on macOS, `$XDG_DATA_HOME/sageant` or `~/.local/share/sageant` elsewhere).
 Set `SAGEANT_HOME` or pass `--home <DIR>` to keep it somewhere else.
 
-Other commands: `history`, `links`, `link <from> <kind> <to>` (the kind is spelled `PartOf`, `DerivedFrom`, `Cites`, `Related`, `CorroboratedBy` or `ContradictedBy`), `history`, `archive`, `unarchive`, `forget`, `purge`, `export`, `import`, `reindex`, `info` (which storage backend PersistAnt chose, and why), `serve`.
+Other commands: `history`, `links`, `link <from> <kind> <to>` (the kind is spelled `PartOf`, `DerivedFrom`, `Cites`, `Related`, `CorroboratedBy` or `ContradictedBy`), `archive`, `unarchive`, `forget`, `purge`, `export`, `import`, `reindex`, `info` (which storage backend PersistAnt chose, and why), `serve`.
 
 Back up with `sageant export --out backup.jsonl`; restore (or move to another machine) with `sageant import backup.jsonl`,
 which is safe to repeat. Forgotten chunks are not in an export, so importing an older backup brings a chunk you have since forgotten back: forget it again afterwards. `sageant --help` lists
