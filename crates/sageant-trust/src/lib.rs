@@ -19,11 +19,15 @@
 //! and `part-of` links are not.
 //!
 //! A source is `<origin>/<source text>`, so the same text under two origins is two sources. Derived trust levels,
-//! stored trust records and their display are not here: they wait for the owner's defaults. Reads only; no chunk,
+//! stored trust records and their display are not here. Levels are in [`derive_level`]; the owner's defaults are the
+//! proposals of the design note, changeable in [`Policy`]. Reads only; no chunk,
 //! link or record changes, and no clock or network is used.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
+
+mod levels;
+pub use levels::{Level, Policy, Rating, derive_level};
 
 use std::collections::{BTreeMap, BTreeSet};
 

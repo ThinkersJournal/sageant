@@ -248,3 +248,7 @@ Windows, `-j 2`, `--no-shuffle`, `--all-features`, file `crates/sageant-persista
 
 Windows, `-j 2`, `--no-shuffle`, `--all-features`, `-p sageant`, file `src/address.rs` only, **not a full run**. 36 mutants: 27 caught, 9 unviable, 0 missed, 0 timeouts. Tests (`tests/address.rs`, 12) were written before the code and failed to compile until it existed.
 
+
+## Run 15: X3 levels (0.4.7)
+
+Windows, `-j 2`, `--no-shuffle`, `-p sageant-trust`, file `crates/sageant-trust/src/levels.rs` only, **not a full run**. First run: 61 mutants, 39 caught, 5 unviable, 17 missed. Eleven of the misses were arithmetic on a probability that only the configured-prior path used and nothing read (a dead computation: deleted), four were the proposed values (a test now pins them), and the rest were the exact-baseline boundary, the "contradicted but outweighed" cap, the reason for an unrated claim and the contradiction count (each now has a test). Rerun: 53 mutants, 47 caught, 5 unviable, 1 missed (`independent_contradictors -> 1`), killed by asserting a count of 2 (rerun of that function: 2 caught). Nothing left uncaught or untried.
