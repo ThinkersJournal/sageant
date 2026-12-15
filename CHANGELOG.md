@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.5
+
+- X4, first release (the marker only; no cross-graph records yet): the persistent store writes a store-format marker (`m/format`, now 1) on its first write, and refuses every write to a store whose marker is newer than this build knows (`Error::StoreFormat { found, supported }`) or is not a number (`Corrupt("store format")`); reads are unaffected. Opening writes nothing; a store from before the marker is marked on its first write and works as before. The check is part of each write's atomic batch, so a marker that changes mid-write is caught. Why: a later release adds records an older build would not know to remove on `forget`; builds from this release on stop short of that. A build older than this one cannot be stopped, so do not point an older sageant at a store a later release has written. New `PersistStore::store_format()`, `STORE_FORMAT`. Not breaking: `Error` is non-exhaustive.
+
 ## 0.4.4
 
 - Docs only: `docs/SURVEY-CROSS-GRAPH-ADDRESSING.md` (X4 prior-art survey from nine fetched public specifications, each claim marked read or summary-only, gaps listed) and `docs/DESIGN-CROSS-GRAPH-LINKS.md` (X4 design note: an address of graph id, chunk id, version and content hash; floating and pinned references; stubs as untrusted claims; decisions Q1 to Q8). ROADMAP X4 status. No code change; not breaking.

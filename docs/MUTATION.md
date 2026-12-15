@@ -239,3 +239,8 @@ Accepted, not caught (4): the failed-archive count and its exit (`maintain.rs` `
 ## Run 11: sageant-trust, the X3 mapper (0.4.3)
 
 Windows, `-j 2`, `--no-shuffle`, `--workspace`, file `crates/sageant-trust/src/lib.rs` only, **not a full run**. 47 mutants: first run 34 caught, 2 missed, 11 unviable. The misses were the refusal reason text (only checked for being non-empty) and the `Debug` output (untested); both got exact assertions, and the rerun caught every viable mutant (36 caught, 0 missed, 11 unviable). Tests were written before the code. coderipper MOD-011 on the committed tree: no issues (0.48.1).
+
+## Run 12: the store-format marker (0.4.5)
+
+Windows, `-j 2`, `--no-shuffle`, `--all-features`, file `crates/sageant-persistant/src/lib.rs` only, **not a full run**. 270 mutants over the whole file: 202 caught, 61 unviable, 2 missed, 5 timeouts. One miss was in my code: `marker_moved` scanned for the marker's `Require` and a guard on it was equivalent; the function was removed (the batch now compares the marker it read with the marker now) and the marker functions rerun: 21 mutants, 20 caught, 1 missed. The remaining miss, `erased` as the guard of the refused-erase fallback in `batch_unchecked`, is in code this change only moved: it needs a backend that refuses a non-erasing batch, which no test store does. The other 5 timeouts and 4 misses are in `PersistStore::list` (the version-run loop), which this change does not touch; its mutants make the loop stop or not stop, so they time out or equal the original. Accepted, not caught (1 of mine, 1 moved, 9 in untouched code). Tests were written before the code (`tests/format.rs`).
+
