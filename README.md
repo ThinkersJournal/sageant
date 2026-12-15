@@ -67,6 +67,15 @@ sageant maintain
 
 A collection over 75% of its budget is brought down to 65%: the chunks with the lowest worth go first (few links, old, seldom revised), the oldest first among equals. A chunk that an active chunk is `PartOf` or `DerivedFrom` stays. Pins and budgets are yours: an AI client over MCP cannot read or change them. They are not in `export`, so set them again after an `import`. `maintain` runs when you run it; nothing runs it in the background.
 
+## Links to other graphs (library only for now)
+
+A chunk can link to a chunk in a different store, named by an address: `sageant:1:<graph id>/<chunk id>`, optionally pinned to a version and a content hash (`@<version>:sha-256:<hash>`). Only the library (`PersistStore::link_remote`) makes them: there is no CLI command, MCP tool, `export` or `import` for them yet, and an `import` file with such a record is refused rather than skipped.
+
+- Four kinds may cross graphs: `cites`, `related`, `corroborated-by` and `contradicted-by`. `part-of` and `derived-from` are refused, since they say a chunk is made of or built from another one in the same store.
+- A link may carry a stub: a short label and snippet copied from the other graph. It is that graph's claim, not a fact: it is screened for secrets, capped at 120 and 400 bytes, and never checked against the target. A pin is checked only for `sha-256` (other algorithms read as unverifiable).
+- A chunk holds at most 64 remote links. `forget` and `purge` remove a chunk's remote links and stubs from this store and nothing elsewhere.
+- The first remote link raises the store's format marker to 2. A build older than 0.4.5 does not check the marker, so keep it away from a store that has remote links.
+
 ## Use it from an AI client (MCP)
 
 `sageant serve` speaks MCP on standard input and output. It is read-only unless you name collections the client may

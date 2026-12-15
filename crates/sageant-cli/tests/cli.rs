@@ -496,6 +496,29 @@ fn a_bad_import_file_is_refused_whole_and_names_the_line() {
 }
 
 #[test]
+fn an_import_file_with_a_remote_link_record_is_refused_whole_not_silently_dropped() {
+    // Export and import carry local chunks and links only; a record of any other type must not be skipped,
+    // because a skipped record would look like a successful import of a file that said more.
+    let home = tempfile::tempdir().unwrap();
+    let file = home.path().join("remote.jsonl");
+    let other = tempfile::tempdir().unwrap();
+    let real = put(other.path(), "x");
+    let body = format!(
+        "{{\"sageant_export\":1}}\n{}\n{}\n",
+        serde_json::json!({"type":"chunk","id":real,"version":1,"collection":"notes","kind":"note","content":"x","origin":"User","source":"cli","status":"Active","created_at":1}),
+        serde_json::json!({"type":"remote_link","from":real,"kind":"cites","to":"sageant:1:aa/bb"})
+    );
+    std::fs::write(&file, body).unwrap();
+    let o = run(home.path(), &["import", file.to_str().unwrap()]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(err(&o).contains("line 3"), "{}", err(&o));
+    assert!(
+        out(&run(home.path(), &["list", "--all"])).trim().is_empty(),
+        "nothing was imported"
+    );
+}
+
+#[test]
 fn a_forgotten_chunk_is_not_in_the_export() {
     let home = tempfile::tempdir().unwrap();
     let id = put(home.path(), "secret sentence to forget");

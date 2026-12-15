@@ -417,3 +417,44 @@ fn a_reverse_entry_filed_under_the_wrong_graph_or_chunk_is_corrupt() {
         );
     }
 }
+
+#[test]
+fn raising_a_store_to_the_newest_format_leaves_everything_already_in_it_unchanged() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = open(&dir);
+    let a = put(&p, "first note");
+    let b = put(&p, "second note");
+    p.link(&a, LinkKind::Related, &b, Timestamp(2)).unwrap();
+    let snap = |p: &PersistStore| {
+        format!(
+            "{:?}|{:?}|{:?}|{:?}|{:?}",
+            p.get(&a).unwrap(),
+            p.get(&b).unwrap(),
+            p.history(&a).unwrap(),
+            p.links_from(&a).unwrap(),
+            p.list(&Default::default()).unwrap()
+        )
+    };
+    let before = snap(&p);
+    assert_eq!(p.store_format().unwrap(), Some(BASE_FORMAT));
+    p.link_remote(
+        &a,
+        LinkKind::Cites,
+        &remote(b"them", "x"),
+        None,
+        Timestamp(3),
+    )
+    .unwrap();
+    assert_eq!(p.store_format().unwrap(), Some(STORE_FORMAT));
+    // The new link adds a record of its own and changes nothing else; the local link list is untouched.
+    assert_eq!(
+        snap(&p),
+        before,
+        "old records read the same after the raise"
+    );
+    assert_eq!(p.remote_links_from(&a).unwrap().len(), 1);
+    drop(p);
+    let again = open(&dir);
+    assert_eq!(snap(&again), before, "and after a reopen");
+    assert_eq!(again.store_format().unwrap(), Some(STORE_FORMAT));
+}
