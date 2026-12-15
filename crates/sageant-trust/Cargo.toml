@@ -1,0 +1,15 @@
+[package]
+name = "sageant-trust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Maps sageant chunks and links onto EpistemologicAnt's evidence graph, refusing evidence that has no source, comes from a removed chunk, is an imported rating, or is a source contradicting itself."
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["knowledge-base", "trust", "provenance", "evidence", "ai-agents"]
+categories = ["data-structures", "algorithms"]
+
+[dependencies]
+sageant = { path = "../..", version = "0.4.3" }
+epistemologicant-evidence = "0.0.8"

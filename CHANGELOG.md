@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.3
+
+- New crate `sageant-trust` (ROADMAP X3, the mapper only; additive). `map_claim` reads a claim and its links and builds an `epistemologicant-evidence` graph (0.0.8, from crates.io): `corroborated-by` targets are supporters, `contradicted-by` targets contradictors, and what an item derives from or cites (`derived-from`, `cites` links) is its derivation, so the tool sees shared ancestry. Before the tool is called the mapper refuses evidence with no source (a blank source), evidence from a forgotten or purged chunk, and a `contradicted-by` link to a chunk with the claim's own origin and source (a revision, not a contradiction); `import_rating` takes a rating from another graph as evidence with its own source and never as a level. No trust levels, no stored trust records, no display, no change to the other crates: those wait for the owner's defaults.
+
 ## 0.4.2
 
 - The cargo-mutants output (`mutants.out/`, `mutants.out.old/`, 194 files, committed by mistake in 0.3.33) is no longer tracked; it held the lane's local file paths. `.gitignore` already covered it, and `docs/MUTATION.md` keeps the results. No code change, not breaking. The files stay in git history.
