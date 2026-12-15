@@ -81,6 +81,13 @@ pub enum Why {
         /// The chunks merged.
         from: Vec<ChunkId>,
     },
+    /// The collection was over its budget mark and this chunk was worth the least.
+    Decay {
+        /// Its worth in basis points when planned.
+        worth_bp: u32,
+        /// How full the collection was, in percent of its budget.
+        fill_percent: u32,
+    },
     /// Anything else, in the planner's words.
     Custom(String),
 }
@@ -92,6 +99,7 @@ impl Why {
         match self {
             Self::Duplicate { .. } => "duplicate".to_owned(),
             Self::Expired => "expired".to_owned(),
+            Self::Decay { .. } => "decay".to_owned(),
             Self::Consolidated { .. } => "consolidated".to_owned(),
             Self::Custom(s) => s.clone(),
         }

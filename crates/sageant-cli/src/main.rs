@@ -148,6 +148,38 @@ enum Command {
         #[arg(long, default_value_t = 1_048_576)]
         max_bytes: u64,
     },
+    /// Keep a chunk out of every `maintain` pass. Pins may hold at most half of a collection's budget.
+    Pin {
+        /// The chunk id or a unique prefix of it.
+        id: String,
+    },
+    /// Remove a pin.
+    Unpin {
+        /// The chunk id or a unique prefix of it.
+        id: String,
+    },
+    /// Set how many bytes of active text a collection may hold, or list the budgets.
+    Budget {
+        /// The collection.
+        #[arg(requires = "size")]
+        collection: Option<String>,
+        /// The budget in bytes.
+        #[arg(group = "size", requires = "collection")]
+        bytes: Option<u64>,
+        /// Remove the collection's budget.
+        #[arg(long, group = "size", requires = "collection")]
+        clear: bool,
+    },
+    /// Archive the least valuable unpinned chunks of every collection over 75% of its budget, down to 65%. Archiving
+    /// is reversible (`unarchive`); nothing is forgotten.
+    Maintain {
+        /// Only this collection.
+        #[arg(long)]
+        collection: Option<String>,
+        /// Show the plan and change nothing.
+        #[arg(long)]
+        dry_run: bool,
+    },
     /// Rebuild the search index from the store.
     Reindex,
     /// Show where the store is and which storage backend PersistAnt chose for it, and why.
@@ -206,6 +238,20 @@ impl From<Command> for app::Command {
                 kind,
                 extensions,
                 max_bytes,
+            },
+            Command::Pin { id } => Self::Pin { id },
+            Command::Unpin { id } => Self::Unpin { id },
+            Command::Budget {
+                collection,
+                bytes,
+                clear: _,
+            } => Self::Budget { collection, bytes },
+            Command::Maintain {
+                collection,
+                dry_run,
+            } => Self::Maintain {
+                collection,
+                dry_run,
             },
             Command::Reindex => Self::Reindex,
             Command::Info => Self::Info,

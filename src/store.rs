@@ -2,6 +2,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::Error;
+use crate::decay::{DecayStore, check_pin_cap, pinned_bytes};
 use crate::graph::{closes_cycle, derive_confidence};
 use crate::lifecycle::{
     Action, Actor, AuditEvent, LinkTarget, PersonAuthority, Removed, SecretOverride, Tombstone,
@@ -21,6 +22,8 @@ pub struct MemoryStore {
     lineages: BTreeMap<ChunkId, Vec<Chunk>>,
     links: BTreeMap<ChunkId, Vec<Link>>,
     caps: BTreeMap<String, usize>,
+    budgets: BTreeMap<String, u64>,
+    pins: BTreeSet<ChunkId>,
     tombstones: BTreeMap<ChunkId, Tombstone>,
     review: BTreeSet<ChunkId>,
     /// Derived worth snapshots by (chunk, version, model); removed with the chunk.
@@ -230,6 +233,7 @@ impl MemoryStore {
         self.lineages.remove(id);
         self.links.remove(id);
         self.worth.retain(|(chunk, _, _), _| chunk != id);
+        self.pins.remove(id);
         self.flag_derived_from(id);
         self.tombstones.insert(id.clone(), tombstone);
         self.record(at, Action::Forget, Some(id), actor, reason);
@@ -263,6 +267,7 @@ impl MemoryStore {
         self.lineages.remove(id);
         self.links.remove(id);
         self.worth.retain(|(chunk, _, _), _| chunk != id);
+        self.pins.remove(id);
         self.flag_derived_from(id);
         self.tombstones.remove(id);
         self.record(at, Action::Purge, Some(id), authority.how(), "");
@@ -724,5 +729,54 @@ impl WorthStore for MemoryStore {
             .filter(|((chunk, _, _), _)| chunk == id)
             .map(|(_, snapshot)| snapshot.clone())
             .collect())
+    }
+}
+
+impl DecayStore for MemoryStore {
+    fn set_budget(&mut self, collection: &str, bytes: Option<u64>) -> Result<(), Error> {
+        let Some(bytes) = bytes else {
+            self.budgets.remove(collection);
+            return Ok(());
+        };
+        if bytes == 0 {
+            return Err(Error::Invalid("budget"));
+        }
+        check_pin_cap(pinned_bytes(self, &self.pins, collection)?, bytes)?;
+        self.budgets.insert(collection.to_owned(), bytes);
+        Ok(())
+    }
+
+    fn budget(&self, collection: &str) -> Result<Option<u64>, Error> {
+        Ok(self.budgets.get(collection).copied())
+    }
+
+    fn budgets(&self) -> Result<Vec<(String, u64)>, Error> {
+        Ok(self.budgets.iter().map(|(c, b)| (c.clone(), *b)).collect())
+    }
+
+    fn pin(&mut self, id: &ChunkId) -> Result<(), Error> {
+        let collection = self
+            .lineage(id)?
+            .last()
+            .ok_or(Error::NotFound)?
+            .collection
+            .clone();
+        if let Some(&budget) = self.budgets.get(&collection) {
+            let mut pins = self.pins.clone();
+            pins.insert(id.clone());
+            check_pin_cap(pinned_bytes(self, &pins, &collection)?, budget)?;
+        }
+        self.pins.insert(id.clone());
+        Ok(())
+    }
+
+    fn unpin(&mut self, id: &ChunkId) -> Result<(), Error> {
+        self.lineage(id)?;
+        self.pins.remove(id);
+        Ok(())
+    }
+
+    fn pins(&self) -> Result<BTreeSet<ChunkId>, Error> {
+        Ok(self.pins.clone())
     }
 }

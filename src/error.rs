@@ -17,6 +17,13 @@ pub enum Error {
         /// The collection's cap in bytes.
         cap: usize,
     },
+    /// The pinned bytes of a collection would be over half of its budget.
+    PinCap {
+        /// The pinned bytes there would be.
+        pinned: u64,
+        /// Half of the budget, rounded down.
+        cap: u64,
+    },
     /// The id or version does not exist.
     NotFound,
     /// The write would not change anything, or the expected version is not the current one.
@@ -55,6 +62,12 @@ impl fmt::Display for Error {
             }
             Self::TooLarge { measured, cap } => {
                 write!(f, "content is {measured} bytes, cap is {cap}")
+            }
+            Self::PinCap { pinned, cap } => {
+                write!(
+                    f,
+                    "pins would hold {pinned} bytes, the cap is {cap} (half the budget)"
+                )
             }
             Self::NotFound => f.write_str("not found"),
             Self::Conflict { expected, found } => {

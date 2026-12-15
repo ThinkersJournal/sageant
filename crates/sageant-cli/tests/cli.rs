@@ -1149,3 +1149,105 @@ fn a_write_is_attributed_to_the_user_named_by_the_environment() {
     assert_eq!(actor_for("", "bob"), "cli/bob");
     assert_eq!(actor_for("", ""), "cli/user");
 }
+
+#[test]
+fn maintain_dry_run_shows_the_plan_and_changes_nothing_then_maintain_archives_all_but_the_pinned() {
+    let home = tempfile::tempdir().unwrap();
+    let keep = put(home.path(), "aaaaaaaaaaaaaaaaaaaa"); // 20 bytes, pinned
+    let old = put(home.path(), "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"); // 30 bytes
+    let new = put(home.path(), "cccccccccccccccccccccccccccccc"); // 30 bytes: 80 of 100 is over the mark
+    let none = run(home.path(), &["maintain"]);
+    assert!(none.status.success(), "{}", err(&none));
+    assert!(
+        out(&none).contains("no collection has a budget"),
+        "{}",
+        out(&none)
+    );
+
+    assert!(
+        run(home.path(), &["budget", "notes", "100"])
+            .status
+            .success()
+    );
+    let pinned = run(home.path(), &["pin", &keep[..10]]);
+    assert!(pinned.status.success(), "{}", err(&pinned));
+    assert_eq!(
+        out(&run(home.path(), &["budget"])).trim(),
+        "notes  100 bytes"
+    );
+
+    let dry = out(&run(home.path(), &["maintain", "--dry-run"]));
+    assert!(
+        dry.contains("80 of 100 bytes") && dry.contains("pressured"),
+        "{dry}"
+    );
+    assert!(dry.contains("would archive 1"), "{dry}");
+    assert!(!dry.contains(&keep), "{dry}");
+    assert_eq!(
+        out(&run(home.path(), &["list"])).lines().count(),
+        3,
+        "dry run wrote"
+    );
+
+    let done = run(home.path(), &["maintain", "--collection", "notes"]);
+    assert!(done.status.success(), "{}", err(&done));
+    assert!(out(&done).contains("archived 1"), "{}", out(&done));
+    let list = out(&run(home.path(), &["list"]));
+    assert_eq!(list.lines().count(), 2, "{list}");
+    assert!(list.contains(&keep), "{list}");
+    let gone = if list.contains(&old) { &new } else { &old };
+    assert!(out(&run(home.path(), &["get", gone])).contains("status: Archived"));
+
+    assert!(run(home.path(), &["unpin", &keep]).status.success());
+    assert!(
+        run(home.path(), &["budget", "notes", "--clear"])
+            .status
+            .success()
+    );
+    assert_eq!(out(&run(home.path(), &["budget"])), "");
+}
+
+#[test]
+fn a_pin_over_half_the_budget_is_refused_and_so_is_a_zero_budget() {
+    let home = tempfile::tempdir().unwrap();
+    let id = put(home.path(), "aaaaaaaaaaaaaaaaaaaa");
+    assert!(
+        run(home.path(), &["budget", "notes", "30"])
+            .status
+            .success()
+    );
+    let o = run(home.path(), &["pin", &id]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(err(&o).contains("half the budget"), "{}", err(&o));
+    let o = run(home.path(), &["budget", "notes", "0"]);
+    assert_eq!(o.status.code(), Some(1));
+    let o = run(home.path(), &["budget", "notes"]);
+    assert_ne!(
+        o.status.code(),
+        Some(0),
+        "a collection without a size is not a command"
+    );
+}
+
+#[test]
+fn unpin_lets_maintain_archive_the_chunk_again_and_the_report_names_the_regime() {
+    let home = tempfile::tempdir().unwrap();
+    let big = put(home.path(), "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"); // 30 bytes
+    assert!(
+        run(home.path(), &["budget", "notes", "100"])
+            .status
+            .success()
+    );
+    assert!(out(&run(home.path(), &["maintain", "--dry-run"])).contains("(comfortable)"));
+    assert!(run(home.path(), &["pin", &big]).status.success());
+    put(home.path(), "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"); // 44: 74
+    put(home.path(), "cccccccccccccccccccccccccccccccccccccccccccc"); // 44: 118
+    let pinned = out(&run(home.path(), &["maintain", "--dry-run"]));
+    assert!(
+        pinned.contains("(emergency)") && !pinned.contains(&big),
+        "{pinned}"
+    );
+    assert!(run(home.path(), &["unpin", &big]).status.success());
+    let unpinned = out(&run(home.path(), &["maintain", "--dry-run"]));
+    assert!(unpinned.contains(&big), "{unpinned}");
+}

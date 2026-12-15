@@ -17,6 +17,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+mod decay;
 mod text;
 
 pub use text::PersistTextIndex;
@@ -1191,6 +1192,9 @@ impl PersistStore {
             ops.push(self.content_delete(chunk_key(id, chunk.version())));
         }
         ops.push(BatchOp::Delete { key: head_key(id) });
+        ops.push(BatchOp::Delete {
+            key: decay::pin_key(id),
+        });
         for link in self.scan_links(&format!("l/{}/", id.as_str()))? {
             ops.push(BatchOp::Delete {
                 key: link_key(link.from(), link.kind(), link.to()),
