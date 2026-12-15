@@ -360,6 +360,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "epistemologicant-record"
+version = "0.0.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "75b50357b588695e2c3bf7d86365d7653c736f7aa1b824aa013f9733be473352"
+dependencies = [
+ "epistemologicant-core",
+ "epistemologicant-credence",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1398,7 +1408,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "sageant"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "redactant",
  "unicode-normalization",
@@ -1406,7 +1416,7 @@ dependencies = [
 
 [[package]]
 name = "sageant-cli"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "clap",
  "persistant",
@@ -1422,14 +1432,14 @@ dependencies = [
 
 [[package]]
 name = "sageant-lexical"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "sageant",
 ]
 
 [[package]]
 name = "sageant-mcp"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "persistant",
  "rmcp",
@@ -1444,7 +1454,7 @@ dependencies = [
 
 [[package]]
 name = "sageant-persistant"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "persistant",
  "sageant",
@@ -1454,9 +1464,11 @@ dependencies = [
 
 [[package]]
 name = "sageant-trust"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
+ "epistemologicant-credence",
  "epistemologicant-evidence",
+ "epistemologicant-record",
  "sageant",
 ]
 

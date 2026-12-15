@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.7
+
+- X3 levels (`sageant-trust`): `derive_level(policy, record, mapped, now)` gives a claim a `Level` (`low` < `doubtful` < `unproven` < `corroborated` < `well-corroborated`, or `unrated` outside the order) with its reasons, from the claim's source record (EpistemologicAnt's `SourceRecord`) and the independent evidence the mapper passed on. Evidence from the claim's own source counts nothing; a source's prior (including the owner's configured +1, never earned and gone once the source has a record) reaches `unproven` at most; only independent corroboration reaches `corroborated`; independent contradiction lowers the level; too little evidence is `unrated`, not a guess. `Policy::proposed()` holds the design note's starting values for the owner to change. Additive. Stored records and display are not here yet.
+
 ## 0.4.6
 
 - X4, second release (types only; no storage change): `GraphId` (64 lowercase hex; `from_seed` hashes caller-supplied bytes, nothing here draws randomness), `Pin` (version, hash algorithm, content hash; `check` gives `PinCheck::{Match, Mismatch, Unverifiable}`) and `Address` (graph, chunk, optional pin) with the text form `sageant:1:<graph>/<chunk>[@<version>:<algorithm>:<hash>]`: lowercase ASCII, scheme-versioned (any other prefix is refused), plain decimal versions from 1. A truncated SHA-256 and an algorithm sageant cannot check are never a match; another algorithm is kept as written and reads as `Unverifiable`. Additive: new types only.
