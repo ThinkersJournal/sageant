@@ -32,10 +32,10 @@ use persistant::capability::provider::ProviderNeeds;
 use persistant::kv::{BatchOp, KvError};
 use persistant::registry::Endpoint;
 use sageant::{
-    Action, Actor, AuditEvent, Chunk, ChunkId, ChunkRef, Confidence, Error, Filter, Link, LinkKind,
-    LinkTarget, NewChunk, Origin, PersonAuthority, Removed, SecretOverride, SecretScreen, Status,
-    Timestamp, Tombstone, WORTH_MODEL, Worth, WorthSnapshot, WorthStore, Writer, closes_cycle,
-    derive_confidence,
+    Action, Actor, Address, AuditEvent, Chunk, ChunkId, ChunkRef, Confidence, Error, Filter,
+    GraphId, Link, LinkKind, LinkTarget, MAX_REMOTE_LINKS, NewChunk, Origin, PersonAuthority,
+    RemoteLink, Removed, SecretOverride, SecretScreen, Status, Stub, Timestamp, Tombstone,
+    WORTH_MODEL, Worth, WorthSnapshot, WorthStore, Writer, closes_cycle, derive_confidence,
 };
 
 pub(crate) const SCAN_PAGE: usize = 256;
@@ -102,10 +102,15 @@ const GEN_RETRIES: usize = 16;
 
 /// The key of the store-format marker.
 const FORMAT_KEY: &str = "m/format";
+/// The key of this store's graph identity.
+const GRAPH_KEY: &str = "m/graph";
+/// The format a store is marked with on its first write: "the marker exists". A store from before the marker is format
+/// 0 and is marked on its first write.
+pub const BASE_FORMAT: u32 = 1;
 /// The newest store format this build writes. A build refuses to write to a store whose marker is higher (or not a
-/// number); reading is unaffected. Format 1 is "the marker exists"; nothing about the other records changes, so a store
-/// from before the marker is format 0 and is marked on its first write.
-pub const STORE_FORMAT: u32 = 1;
+/// number); reading is unaffected. A store is raised to this only when its first link to another graph is made (format 2
+/// adds the `x/` and `y/` records), so a store that never uses one stays readable and writable by a 0.4.5 build.
+pub const STORE_FORMAT: u32 = 2;
 /// Tries at a write whose only failed precondition was a change to the marker.
 const FORMAT_RETRIES: usize = 4;
 
@@ -113,6 +118,28 @@ const FORMAT_RETRIES: usize = 4;
 const AUDIT_COUNTER: &str = "m/aseq";
 /// Tries at a write whose only failed precondition was another writer's audit entry.
 const AUDIT_RETRIES: usize = 16;
+
+/// A link from `from` to a chunk in another graph: one record per (source, kind, target lineage).
+fn remote_key(from: &ChunkId, kind: LinkKind, graph: &GraphId, chunk: &ChunkId) -> String {
+    format!(
+        "x/{}/{}/{}/{}",
+        from.as_str(),
+        kind.name(),
+        graph.as_str(),
+        chunk.as_str()
+    )
+}
+
+/// The reverse entry of a remote link, found from the target.
+fn remote_reverse_key(from: &ChunkId, kind: LinkKind, graph: &GraphId, chunk: &ChunkId) -> String {
+    format!(
+        "y/{}/{}/{}/{}",
+        graph.as_str(),
+        chunk.as_str(),
+        kind.name(),
+        from.as_str()
+    )
+}
 
 fn reverse_key(from: &ChunkId, kind: LinkKind, to: &ChunkId) -> String {
     format!("r/{}/{}/{}", to.as_str(), kind.name(), from.as_str())
@@ -466,12 +493,78 @@ impl PersistStore {
                 },
                 BatchOp::Put {
                     key: FORMAT_KEY.to_owned(),
-                    value: STORE_FORMAT.to_string().into_bytes(),
+                    value: BASE_FORMAT.to_string().into_bytes(),
                     ttl: NO_TTL,
                 },
             ])
             .map(|_| ())
             .map_err(kv_error)
+    }
+
+    /// Raise the marker to `to` if it is lower or absent, in a batch that holds only while the marker is as read.
+    fn raise_format(&self, to: u32) -> Result<(), Error> {
+        for _ in 0..FORMAT_RETRIES {
+            let seen = self.check_format()?;
+            let current = seen
+                .as_deref()
+                .and_then(|b| std::str::from_utf8(b).ok())
+                .and_then(|t| t.parse::<u32>().ok());
+            if current.is_some_and(|c| c >= to) {
+                return Ok(());
+            }
+            let raised = self
+                .kv
+                .batch(&[
+                    BatchOp::Require {
+                        key: FORMAT_KEY.to_owned(),
+                        expected: seen,
+                    },
+                    BatchOp::Put {
+                        key: FORMAT_KEY.to_owned(),
+                        value: to.to_string().into_bytes(),
+                        ttl: NO_TTL,
+                    },
+                ])
+                .map_err(kv_error)?;
+            if raised {
+                return Ok(());
+            }
+        }
+        Err(Error::Backend("store format kept changing".to_owned()))
+    }
+
+    /// This store's graph identity, minted from random bytes the first time it is asked for and kept from then on. It
+    /// names the graph, never its place, and a copy of the store keeps it.
+    ///
+    /// # Errors
+    /// `Corrupt` when the stored id is not 64 lowercase hex characters; `Backend`, including when the system has no
+    /// random bytes to give.
+    pub fn graph_id(&self) -> Result<GraphId, Error> {
+        for _ in 0..FORMAT_RETRIES {
+            if let Some(bytes) = self.read(GRAPH_KEY)? {
+                return std::str::from_utf8(&bytes)
+                    .ok()
+                    .and_then(|t| GraphId::parse(t).ok())
+                    .ok_or(Error::Corrupt("graph id"));
+            }
+            let mut seed = [0u8; 32];
+            getrandom::fill(&mut seed).map_err(|e| backend(&e))?;
+            let minted = GraphId::from_seed(&seed);
+            self.kv
+                .batch(&[
+                    BatchOp::Require {
+                        key: GRAPH_KEY.to_owned(),
+                        expected: None,
+                    },
+                    BatchOp::Put {
+                        key: GRAPH_KEY.to_owned(),
+                        value: minted.as_str().as_bytes().to_vec(),
+                        ttl: NO_TTL,
+                    },
+                ])
+                .map_err(kv_error)?;
+        }
+        Err(Error::Backend("graph id kept changing".to_owned()))
     }
 
     /// Test only: run `hook` once, after the next write has read the marker and before it commits.
@@ -1158,6 +1251,158 @@ impl PersistStore {
         Err(Error::Backend("link contention".to_owned()))
     }
 
+    fn scan_remote(&self, prefix: &str) -> Result<Vec<RemoteLink>, Error> {
+        self.scan(prefix)?
+            .iter()
+            .map(|b| RemoteLink::decode(b))
+            .collect()
+    }
+
+    /// Link `from` to a chunk in another graph, attached to `from`'s current version, with an optional stub of what
+    /// that graph said about the target. The link names the target's lineage, so the same (source, kind, graph,
+    /// chunk) is one link whatever the pin. A store that has never held one is raised to format 2 here; a build that
+    /// predates the marker cannot be stopped from writing to such a store (see the CHANGELOG).
+    ///
+    /// # Errors
+    /// `Invalid("remote link kind")` for `part-of` and `derived-from`; `Invalid("local address")` when the address is
+    /// in this graph (use [`link`](Self::link)); `NotFound` or `Forgotten` for the source; `DuplicateLink`;
+    /// `TooLarge` over 64 remote links on the source; `SecretRefused` when the stub matches the secret screen (audited
+    /// without the text); `Conflict` if the source got a new version meanwhile; `StoreFormat`, `Corrupt` or `Backend`.
+    pub fn link_remote(
+        &self,
+        from: &ChunkId,
+        kind: LinkKind,
+        target: &Address,
+        stub: Option<Stub>,
+        at: Timestamp,
+    ) -> Result<(), Error> {
+        self.link_remote_inner(from, kind, target, stub, at, None)
+    }
+
+    /// [`link_remote`](Self::link_remote), running `hook` once after the checks and before the commit. Test only.
+    ///
+    /// # Errors
+    /// As `link_remote`.
+    #[doc(hidden)]
+    pub fn link_remote_with_hook_for_test(
+        &self,
+        from: &ChunkId,
+        kind: LinkKind,
+        target: &Address,
+        stub: Option<Stub>,
+        at: Timestamp,
+        hook: &dyn Fn(),
+    ) -> Result<(), Error> {
+        self.link_remote_inner(from, kind, target, stub, at, Some(hook))
+    }
+
+    fn link_remote_inner(
+        &self,
+        from: &ChunkId,
+        kind: LinkKind,
+        target: &Address,
+        stub: Option<Stub>,
+        at: Timestamp,
+        hook: Option<&dyn Fn()>,
+    ) -> Result<(), Error> {
+        RemoteLink::check_kind(kind)?;
+        if target.is_local(&self.graph_id()?) {
+            return Err(Error::Invalid("local address"));
+        }
+        let from_version = self.get(from)?.version();
+        let (graph, chunk) = (target.graph(), target.chunk());
+        let forward = remote_key(from, kind, graph, chunk);
+        if self.read(&forward)?.is_some() {
+            return Err(Error::DuplicateLink);
+        }
+        let held = self.scan_keys(&format!("x/{}/", from.as_str()))?.len();
+        if held >= MAX_REMOTE_LINKS {
+            return Err(Error::TooLarge {
+                measured: held + 1,
+                cap: MAX_REMOTE_LINKS,
+            });
+        }
+        if let Some(stub) = &stub {
+            self.run_screen(&[stub.label(), stub.snippet()], None, at)?;
+        }
+        self.raise_format(STORE_FORMAT)?;
+        if let Some(hook) = hook {
+            hook();
+        }
+        let link = RemoteLink::new(from.clone(), from_version, kind, target.clone(), stub, at);
+        let event = AuditEvent::new(
+            at,
+            Action::Link,
+            Some(from.clone()),
+            &self.who(""),
+            &format!("remote {}", kind.name()),
+        );
+        let ops = [
+            BatchOp::Require {
+                key: forward.clone(),
+                expected: None,
+            },
+            BatchOp::Require {
+                key: head_key(from),
+                expected: Some(from_version.to_string().into_bytes()),
+            },
+            BatchOp::Put {
+                key: forward.clone(),
+                value: link.encode(),
+                ttl: NO_TTL,
+            },
+            BatchOp::Put {
+                key: remote_reverse_key(from, kind, graph, chunk),
+                value: link.encode(),
+                ttl: NO_TTL,
+            },
+        ];
+        if self.apply(&ops, &[event])? {
+            return Ok(());
+        }
+        if self.read(&forward)?.is_some() {
+            return Err(Error::DuplicateLink);
+        }
+        Err(Error::Conflict {
+            expected: from_version,
+            found: self.head(from)?.unwrap_or(0),
+        })
+    }
+
+    /// The links `id` has to chunks in other graphs, ordered by (kind, target). Stubs are untrusted text.
+    ///
+    /// # Errors
+    /// `NotFound`, `Corrupt` or `Backend`.
+    pub fn remote_links_from(&self, id: &ChunkId) -> Result<Vec<RemoteLink>, Error> {
+        self.get(id)?;
+        let mut links = self.scan_remote(&format!("x/{}/", id.as_str()))?;
+        if links.iter().any(|l| l.from() != id) {
+            return Err(Error::Corrupt("key does not match record"));
+        }
+        links.sort_by_cached_key(|l| (l.kind(), l.target().to_string()));
+        Ok(links)
+    }
+
+    /// The links from chunks here to `chunk` in `graph`, ordered by (kind, source).
+    ///
+    /// # Errors
+    /// `Corrupt` or `Backend`.
+    pub fn remote_links_to(
+        &self,
+        graph: &GraphId,
+        chunk: &ChunkId,
+    ) -> Result<Vec<RemoteLink>, Error> {
+        let mut links = self.scan_remote(&format!("y/{}/{}/", graph.as_str(), chunk.as_str()))?;
+        if links
+            .iter()
+            .any(|l| l.target().graph() != graph || l.target().chunk() != chunk)
+        {
+            return Err(Error::Corrupt("key does not match record"));
+        }
+        links.sort_by(|a, b| (a.kind(), a.from()).cmp(&(b.kind(), b.from())));
+        Ok(links)
+    }
+
     fn scan_links(&self, prefix: &str) -> Result<Vec<Link>, Error> {
         self.scan(prefix)?.iter().map(|b| Link::decode(b)).collect()
     }
@@ -1319,6 +1564,17 @@ impl PersistStore {
             ops.push(BatchOp::Delete {
                 key: reverse_key(link.from(), link.kind(), link.to()),
             });
+        }
+        // A remote link holds a copy of another graph's text, so its removal overwrites like content.
+        for link in self.scan_remote(&format!("x/{}/", id.as_str()))? {
+            let (graph, chunk) = (link.target().graph(), link.target().chunk());
+            ops.push(self.content_delete(remote_key(link.from(), link.kind(), graph, chunk)));
+            ops.push(self.content_delete(remote_reverse_key(
+                link.from(),
+                link.kind(),
+                graph,
+                chunk,
+            )));
         }
         for link in self.scan_links(&format!("r/{}/", id.as_str()))? {
             if link.kind() == LinkKind::DerivedFrom {

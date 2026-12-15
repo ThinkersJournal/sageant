@@ -11,5 +11,5 @@ keywords = ["knowledge-base", "trust", "provenance", "evidence", "ai-agents"]
 categories = ["data-structures", "algorithms"]
 
 [dependencies]
-sageant = { path = "../..", version = "0.4.6" }
+sageant = { path = "../..", version = "0.4.7" }
 epistemologicant-evidence = "0.0.8"
