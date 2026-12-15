@@ -100,6 +100,15 @@ fn bumped(seen: Option<&Vec<u8>>) -> Result<Vec<u8>, Error> {
 /// Tries at a write whose only failed precondition was another writer's change to a link generation.
 const GEN_RETRIES: usize = 16;
 
+/// The key of the store-format marker.
+const FORMAT_KEY: &str = "m/format";
+/// The newest store format this build writes. A build refuses to write to a store whose marker is higher (or not a
+/// number); reading is unaffected. Format 1 is "the marker exists"; nothing about the other records changes, so a store
+/// from before the marker is format 0 and is marked on its first write.
+pub const STORE_FORMAT: u32 = 1;
+/// Tries at a write whose only failed precondition was a change to the marker.
+const FORMAT_RETRIES: usize = 4;
+
 /// The next audit sequence number is held here; the entries themselves are `a/<seq>`.
 const AUDIT_COUNTER: &str = "m/aseq";
 /// Tries at a write whose only failed precondition was another writer's audit entry.
@@ -324,6 +333,9 @@ pub struct PersistStore {
     overwrite: std::sync::atomic::AtomicBool,
     /// Test only: make the next erased batch be refused as unsupported.
     refuse_erased_for_test: std::sync::atomic::AtomicBool,
+    /// Test only: run once, after a write has read the marker and before it commits.
+    #[allow(clippy::type_complexity)]
+    format_hook_for_test: std::sync::Mutex<Option<Box<dyn Fn() + Send + Sync>>>,
 }
 
 impl std::fmt::Debug for PersistStore {
@@ -396,7 +408,93 @@ impl PersistStore {
             acting: None,
             overwrite: std::sync::atomic::AtomicBool::new(overwrite),
             refuse_erased_for_test: std::sync::atomic::AtomicBool::new(false),
+            format_hook_for_test: std::sync::Mutex::new(None),
         })
+    }
+
+    /// The store-format number recorded in the store, or `None` for a store written before the marker existed.
+    ///
+    /// # Errors
+    /// `Corrupt` when the marker is not a number; `Backend`.
+    pub fn store_format(&self) -> Result<Option<u32>, Error> {
+        match self.read(FORMAT_KEY)? {
+            None => Ok(None),
+            Some(bytes) => std::str::from_utf8(&bytes)
+                .ok()
+                .and_then(|t| t.parse().ok())
+                .map(Some)
+                .ok_or(Error::Corrupt("store format")),
+        }
+    }
+
+    /// Refuse when the marker is newer than this build, and return what a batch must require of it.
+    fn check_format(&self) -> Result<BatchOp, Error> {
+        let raw = self.read(FORMAT_KEY)?;
+        let found = match &raw {
+            None => None,
+            Some(bytes) => Some(
+                std::str::from_utf8(bytes)
+                    .ok()
+                    .and_then(|t| t.parse::<u32>().ok())
+                    .ok_or(Error::Corrupt("store format"))?,
+            ),
+        };
+        if let Some(found) = found.filter(|f| *f > STORE_FORMAT) {
+            return Err(Error::StoreFormat {
+                found,
+                supported: STORE_FORMAT,
+            });
+        }
+        let hook = self
+            .format_hook_for_test
+            .lock()
+            .ok()
+            .and_then(|mut h| h.take());
+        if let Some(hook) = hook {
+            hook();
+        }
+        Ok(BatchOp::Require {
+            key: FORMAT_KEY.to_owned(),
+            expected: raw,
+        })
+    }
+
+    /// Put the marker on a store that has none, in a batch of its own that only succeeds while it is still absent.
+    fn mark_format(&self) -> Result<(), Error> {
+        self.kv
+            .batch(&[
+                BatchOp::Require {
+                    key: FORMAT_KEY.to_owned(),
+                    expected: None,
+                },
+                BatchOp::Put {
+                    key: FORMAT_KEY.to_owned(),
+                    value: STORE_FORMAT.to_string().into_bytes(),
+                    ttl: NO_TTL,
+                },
+            ])
+            .map(|_| ())
+            .map_err(kv_error)
+    }
+
+    /// Test only: run `hook` once, after the next write has read the marker and before it commits.
+    #[doc(hidden)]
+    pub fn set_format_hook_for_test(&self, hook: Box<dyn Fn() + Send + Sync>) {
+        if let Ok(mut h) = self.format_hook_for_test.lock() {
+            *h = Some(hook);
+        }
+    }
+
+    /// Test only: store raw bytes under a key.
+    #[doc(hidden)]
+    pub fn put_raw_for_test(&self, key: &str, value: Vec<u8>) {
+        let _ = self.kv.put(key, value, None);
+    }
+
+    /// Test only: delete a key.
+    #[doc(hidden)]
+    pub fn delete_raw_for_test(&self, key: &str) {
+        let _ = self.kv.delete(key);
     }
 
     fn read(&self, key: &str) -> Result<Option<Vec<u8>>, Error> {
@@ -405,6 +503,34 @@ impl PersistStore {
 
     /// Apply `ops` atomically; `Ok(false)` means a `Require` no longer held and nothing was written.
     fn batch(&self, ops: &[BatchOp]) -> Result<bool, Error> {
+        for _ in 0..FORMAT_RETRIES {
+            let require = self.check_format()?;
+            if matches!(&require, BatchOp::Require { expected: None, .. }) {
+                self.mark_format()?;
+                continue;
+            }
+            let mut all = ops.to_vec();
+            all.push(require);
+            match self.batch_unchecked(&all)? {
+                true => return Ok(true),
+                // Either the caller's own `Require` failed or the marker moved: only the second is worth another try.
+                false if self.marker_moved(&all)? => {}
+                false => return Ok(false),
+            }
+        }
+        Err(Error::Backend("store format kept changing".to_owned()))
+    }
+
+    /// Whether the marker no longer holds what `ops` required of it.
+    fn marker_moved(&self, ops: &[BatchOp]) -> Result<bool, Error> {
+        let required = ops.iter().rev().find_map(|o| match o {
+            BatchOp::Require { key, expected } if key == FORMAT_KEY => Some(expected.clone()),
+            _ => None,
+        });
+        Ok(required.is_some_and(|e| self.read(FORMAT_KEY).ok().flatten() != e))
+    }
+
+    fn batch_unchecked(&self, ops: &[BatchOp]) -> Result<bool, Error> {
         use std::sync::atomic::Ordering;
         let erased = ops
             .iter()

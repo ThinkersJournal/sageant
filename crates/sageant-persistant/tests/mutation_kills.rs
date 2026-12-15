@@ -87,6 +87,7 @@ fn a_dump_lists_exactly_what_a_put_stored() {
             format!("c/{id}/0000000001"),
             format!("h/{id}"),
             "m/aseq".to_owned(),
+            "m/format".to_owned(),
         ]
     );
     assert!(

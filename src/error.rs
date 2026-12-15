@@ -52,6 +52,14 @@ pub enum Error {
     Corrupt(&'static str),
     /// A storage backend failed; the backend's own message (never chunk content).
     Backend(String),
+    /// The store was written by a newer format than this build knows, so this build will not write to it (it can
+    /// still read). Carries two numbers only.
+    StoreFormat {
+        /// The format number recorded in the store.
+        found: u32,
+        /// The newest format this build writes.
+        supported: u32,
+    },
 }
 
 impl fmt::Display for Error {
@@ -83,6 +91,10 @@ impl fmt::Display for Error {
             Self::Invalid(field) => write!(f, "empty {field}"),
             Self::Corrupt(why) => write!(f, "corrupt record: {why}"),
             Self::Backend(msg) => write!(f, "storage backend: {msg}"),
+            Self::StoreFormat { found, supported } => write!(
+                f,
+                "store format {found} is newer than this build supports ({supported}); upgrade sageant to write to it"
+            ),
         }
     }
 }
