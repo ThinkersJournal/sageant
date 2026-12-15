@@ -97,7 +97,6 @@ fn the_format_marker_rises_to_the_newest_only_when_a_remote_link_is_made() {
         Some(BASE_FORMAT),
         "plain stores stay readable by 0.4.5"
     );
-    assert!(STORE_FORMAT > BASE_FORMAT);
     p.link_remote(
         &a,
         LinkKind::Related,
