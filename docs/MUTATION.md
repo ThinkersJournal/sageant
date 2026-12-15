@@ -244,3 +244,7 @@ Windows, `-j 2`, `--no-shuffle`, `--workspace`, file `crates/sageant-trust/src/l
 
 Windows, `-j 2`, `--no-shuffle`, `--all-features`, file `crates/sageant-persistant/src/lib.rs` only, **not a full run**. 270 mutants over the whole file: 202 caught, 61 unviable, 2 missed, 5 timeouts. One miss was in my code: `marker_moved` scanned for the marker's `Require` and a guard on it was equivalent; the function was removed (the batch now compares the marker it read with the marker now) and the marker functions rerun: 21 mutants, 20 caught, 1 missed. The remaining miss, `erased` as the guard of the refused-erase fallback in `batch_unchecked`, is in code this change only moved: it needs a backend that refuses a non-erasing batch, which no test store does. The other 5 timeouts and 4 misses are in `PersistStore::list` (the version-run loop), which this change does not touch; its mutants make the loop stop or not stop, so they time out or equal the original. Accepted, not caught (1 of mine, 1 moved, 9 in untouched code). Tests were written before the code (`tests/format.rs`).
 
+## Run 13: the X4 address types (0.4.6)
+
+Windows, `-j 2`, `--no-shuffle`, `--all-features`, `-p sageant`, file `src/address.rs` only, **not a full run**. 36 mutants: 27 caught, 9 unviable, 0 missed, 0 timeouts. Tests (`tests/address.rs`, 12) were written before the code and failed to compile until it existed.
+
