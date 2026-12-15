@@ -427,8 +427,8 @@ impl PersistStore {
         }
     }
 
-    /// Refuse when the marker is newer than this build, and return what a batch must require of it.
-    fn check_format(&self) -> Result<BatchOp, Error> {
+    /// Refuse when the marker is newer than this build, and return the marker as read, which a batch must still find.
+    fn check_format(&self) -> Result<Option<Vec<u8>>, Error> {
         let raw = self.read(FORMAT_KEY)?;
         let found = match &raw {
             None => None,
@@ -453,10 +453,7 @@ impl PersistStore {
         if let Some(hook) = hook {
             hook();
         }
-        Ok(BatchOp::Require {
-            key: FORMAT_KEY.to_owned(),
-            expected: raw,
-        })
+        Ok(raw)
     }
 
     /// Put the marker on a store that has none, in a batch of its own that only succeeds while it is still absent.
@@ -504,30 +501,24 @@ impl PersistStore {
     /// Apply `ops` atomically; `Ok(false)` means a `Require` no longer held and nothing was written.
     fn batch(&self, ops: &[BatchOp]) -> Result<bool, Error> {
         for _ in 0..FORMAT_RETRIES {
-            let require = self.check_format()?;
-            if matches!(&require, BatchOp::Require { expected: None, .. }) {
+            let seen = self.check_format()?;
+            if seen.is_none() {
                 self.mark_format()?;
                 continue;
             }
             let mut all = ops.to_vec();
-            all.push(require);
+            all.push(BatchOp::Require {
+                key: FORMAT_KEY.to_owned(),
+                expected: seen.clone(),
+            });
             match self.batch_unchecked(&all)? {
                 true => return Ok(true),
                 // Either the caller's own `Require` failed or the marker moved: only the second is worth another try.
-                false if self.marker_moved(&all)? => {}
+                false if self.read(FORMAT_KEY)? != seen => {}
                 false => return Ok(false),
             }
         }
         Err(Error::Backend("store format kept changing".to_owned()))
-    }
-
-    /// Whether the marker no longer holds what `ops` required of it.
-    fn marker_moved(&self, ops: &[BatchOp]) -> Result<bool, Error> {
-        let required = ops.iter().rev().find_map(|o| match o {
-            BatchOp::Require { key, expected } if key == FORMAT_KEY => Some(expected.clone()),
-            _ => None,
-        });
-        Ok(required.is_some_and(|e| self.read(FORMAT_KEY).ok().flatten() != e))
     }
 
     fn batch_unchecked(&self, ops: &[BatchOp]) -> Result<bool, Error> {
