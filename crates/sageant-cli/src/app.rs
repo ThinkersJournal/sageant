@@ -65,6 +65,7 @@ pub enum Command {
         limit: usize,
     },
     History {
+        epoch_ms: bool,
         id: String,
     },
     Links {
@@ -105,7 +106,9 @@ pub enum Command {
         dry_run: bool,
     },
     Reindex,
-    Info,
+    Info {
+        verbose: bool,
+    },
     Where,
     Unarchive {
         id: String,
@@ -335,7 +338,7 @@ pub fn run(home: Option<PathBuf>, command: Command) -> Result<(), Failure> {
         None => default_home()?,
     };
     if matches!(command, Command::Where) {
-        println!("{}", home.display());
+        println!("{}", shown(&home));
         return Ok(());
     }
     let mut app = App::open(&home)?;
@@ -350,7 +353,7 @@ pub fn run(home: Option<PathBuf>, command: Command) -> Result<(), Failure> {
         Command::Get { id, version } => get(&app, &id, version),
         Command::List { collection, all } => list(&app, collection.as_deref(), all),
         Command::Search { query, limit } => search(&mut app, &query, limit),
-        Command::History { id } => history(&app, &id),
+        Command::History { id, epoch_ms } => history(&app, &id, epoch_ms),
         Command::Links { id } => links(&app, &id),
         Command::Link { from, kind, to } => {
             let (from, to) = (app.resolve(&from)?, app.resolve(&to)?);
@@ -394,15 +397,24 @@ pub fn run(home: Option<PathBuf>, command: Command) -> Result<(), Failure> {
             writeln!(out, "indexed {n} chunk versions").ok();
             Ok(())
         }
-        Command::Info => {
+        Command::Info { verbose } => {
             let (backend, _) = backend_for(&app.home)?;
-            writeln!(out, "data: {}", app.home.display()).ok();
+            writeln!(out, "data: {}", shown(&app.home)).ok();
             writeln!(out, "backend: {backend}").ok();
             let erasure = sageant_persistant::backend_erasure(&backend)
                 .unwrap_or(sageant_persistant::Erasure::Unretrievable);
             writeln!(out, "forget: {}", erasure_summary(erasure)).ok();
+            if !verbose {
+                writeln!(
+                    out,
+                    "(`sageant info --verbose` lists why this backend was chosen)"
+                )
+                .ok();
+                return Ok(());
+            }
             match sageant_persistant::explain_backend(&backend) {
                 Ok(lines) => {
+                    writeln!(out, "why:").ok();
                     for line in lines {
                         writeln!(out, "  {line}").ok();
                     }
@@ -554,13 +566,49 @@ fn search(app: &mut App, query: &str, limit: usize) -> Result<(), Failure> {
     Ok(())
 }
 
-fn history(app: &App, id: &str) -> Result<(), Failure> {
+/// A path as the person's system writes it: on Windows one kind of slash, whatever way it was given.
+fn shown(path: &Path) -> String {
+    let s = path.display().to_string();
+    if cfg!(windows) {
+        s.replace('/', "\\")
+    } else {
+        s
+    }
+}
+
+/// Milliseconds since 1970 as `YYYY-MM-DD HH:MM:SS UTC` (proleptic Gregorian, no leap seconds).
+fn utc(ms: u64) -> String {
+    let secs = ms / 1000;
+    let (days, rem) = (
+        i64::try_from(secs / 86_400).unwrap_or(i64::MAX / 2),
+        secs % 86_400,
+    );
+    // Days since 1970-01-01 to a civil date (Howard Hinnant's algorithm).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!(
+        "{year:04}-{month:02}-{day:02} {:02}:{:02}:{:02} UTC",
+        rem / 3600,
+        rem % 3600 / 60,
+        rem % 60
+    )
+}
+
+fn history(app: &App, id: &str, epoch_ms: bool) -> Result<(), Failure> {
     let id = app.resolve(id)?;
     for chunk in app.store.history(&id)? {
+        let at = chunk.created_at().0;
         println!(
             "v{}  created {}  {}",
             chunk.version(),
-            chunk.created_at().0,
+            if epoch_ms { at.to_string() } else { utc(at) },
             snippet(chunk.content())
         );
     }
