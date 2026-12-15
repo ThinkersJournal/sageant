@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2
+
+- The cargo-mutants output (`mutants.out/`, `mutants.out.old/`, 194 files, committed by mistake in 0.3.33) is no longer tracked; it held the lane's local file paths. `.gitignore` already covered it, and `docs/MUTATION.md` keeps the results. No code change, not breaking. The files stay in git history.
+
 ## 0.4.1
 
 - Adaptive decay (ROADMAP X2; additive). `DecayMaintainer` keeps a collection within a byte budget the owner sets: over 75% of it, it **archives** the lowest-worth unpinned chunks down to 65%, never forgetting or purging; a parent or source that an active chunk depends on stays. It is a `Maintainer`, so a plan is data, deterministic for one store state and time, and every archive is audited.
