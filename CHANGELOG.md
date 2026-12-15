@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1
+
+- Adaptive decay (ROADMAP X2; additive). `DecayMaintainer` keeps a collection within a byte budget the owner sets: over 75% of it, it **archives** the lowest-worth unpinned chunks down to 65%, never forgetting or purging; a parent or source that an active chunk depends on stays. It is a `Maintainer`, so a plan is data, deterministic for one store state and time, and every archive is audited.
+- Owner pins and budgets: the `DecayStore` trait, implemented by `MemoryStore` and `PersistStore` (`p/<id>` and `b/<collection>` keys). Pinned chunks are never planned; pins may hold at most half of a budget (`Error::PinCap`). `forget` and `purge` remove a pin. A collection without a budget is never touched.
+- Command line: `sageant budget`, `pin`, `unpin` and `maintain [--dry-run]`. The MCP server offers none of them.
+- `Why::Decay` (worth and fill of the step).
+- CI: `actions/checkout` v7.0.1.
+
 ## 0.4.0
 
 - **Breaking:** `persistant` is now 0.29.2 (was `~0.18.23`). `PersistStore::open` and `open_chosen` take PersistAnt's `Endpoint`, so a program that passes one must move to the same PersistAnt version.

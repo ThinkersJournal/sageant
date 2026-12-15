@@ -54,6 +54,19 @@ them all.
 
 A note on what is shared: `forget` and `purge` act on this store only. Anything you have exported, copied or shared outside it, and anything shared publicly, should be assumed to stay known; anything shared publicly should be assumed to remain among public knowledge forever. What has been communicated cannot be stopped from circulating, and sageant does not try to engineer around that. Today data leave a store through `export`, the commands that print it and the MCP tools you grant; sageant has no public sharing.
 
+## Keeping within a budget
+
+Nothing is automatic until you say how big a collection may be, and nothing is lost when it shrinks: `maintain` only archives, and `unarchive` brings a chunk back.
+
+```sh
+sageant budget notes 1000000     # bytes of active text; `sageant budget` lists, `--clear` removes
+sageant pin <id>                 # never archived by maintain; pins hold at most half the budget
+sageant maintain --dry-run       # what it would archive
+sageant maintain
+```
+
+A collection over 75% of its budget is brought down to 65%: the chunks with the lowest worth go first (few links, old, seldom revised), the oldest first among equals. A chunk that an active chunk is `PartOf` or `DerivedFrom` stays. Pins and budgets are yours: an AI client over MCP cannot read or change them. They are not in `export`, so set them again after an `import`. `maintain` runs when you run it; nothing runs it in the background.
+
 ## Use it from an AI client (MCP)
 
 `sageant serve` speaks MCP on standard input and output. It is read-only unless you name collections the client may

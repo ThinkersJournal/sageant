@@ -77,6 +77,8 @@ score is stable between passes and a plan is deterministic.
 
 ## 3. X2: adaptive-decay maintainer
 
+**Built in 0.4.1, archive only.** Where it differs from the proposal below: the marks are CireSnave's demote mark 75, demote target 65 and emergency mark 95 (2026-11-21; the forget mark and target of `DESIGN-PREWARM-AND-EVICT.md` have no use until something forgets), so the recovery margin is the gap between mark and target; an emergency runs the same pass to the same target; inflow balancing is a library option, off by default; pins hold at most half of a budget; budgets are per collection, not yet per store.
+
 A new `Maintainer` implementation, `DecayMaintainer`, in the core crate behind the existing trait (the trait is not changed).
 
 **3.1 Two things it needs that do not exist.**

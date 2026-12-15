@@ -7,6 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 mod add;
 mod exchange;
+mod maintain;
 
 use persistant::registry::Endpoint;
 use rmcp::ServiceExt;
@@ -87,6 +88,21 @@ pub enum Command {
     },
     Serve {
         allow_write: Vec<String>,
+    },
+    Pin {
+        id: String,
+    },
+    Unpin {
+        id: String,
+    },
+    /// `bytes` of `None` with a collection removes its budget; with no collection the budgets are listed.
+    Budget {
+        collection: Option<String>,
+        bytes: Option<u64>,
+    },
+    Maintain {
+        collection: Option<String>,
+        dry_run: bool,
     },
     Reindex,
     Info,
@@ -363,6 +379,15 @@ pub fn run(home: Option<PathBuf>, command: Command) -> Result<(), Failure> {
             Ok(())
         }
         Command::Purge { id } => purge(&mut app, &id),
+        Command::Pin { id } => maintain::pin(&mut app, &id),
+        Command::Unpin { id } => maintain::unpin(&mut app, &id),
+        Command::Budget { collection, bytes } => {
+            maintain::budget(&mut app, collection.as_deref(), bytes, out)
+        }
+        Command::Maintain {
+            collection,
+            dry_run,
+        } => maintain::maintain(&mut app, collection.as_deref(), dry_run, out),
         Command::Serve { allow_write } => serve(app, &allow_write),
         Command::Reindex => {
             let n = app.reindex()?;

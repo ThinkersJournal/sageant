@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+mod decay;
 mod error;
 mod graph;
 mod lifecycle;
@@ -24,6 +25,9 @@ mod store;
 mod worth;
 mod writer;
 
+pub use decay::{
+    DecayMaintainer, DecayParams, DecayReport, DecayStore, Regime, check_pin_cap, pinned_bytes,
+};
 pub use error::Error;
 pub use graph::{closes_cycle, derive_confidence};
 pub use lifecycle::{

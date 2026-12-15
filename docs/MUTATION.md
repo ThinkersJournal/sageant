@@ -229,3 +229,9 @@ check removed. No kill tests were needed afterwards.
 
 Limits: regex-filtered by mutant name, so code that does not carry "worth" in its name (the shared codec helpers, `scan_keys` aside) is not
 covered here; Windows only; the unviable mutants did not compile and say nothing about the tests.
+
+## Run 10: X2 decay (0.4.1)
+
+Windows, `-j 2`, `--no-shuffle`, `--workspace`, files `src/decay.rs`, `crates/sageant-persistant/src/decay.rs` and `crates/sageant-cli/src/app/maintain.rs`, **not a full run**. The first attempt was void (103 of 110 unviable: the version was bumped while it ran, so every build named a package that no longer existed); rerun on the settled tree: 110 mutants, **91 caught, 13 missed, 6 unviable**. Ten misses were real gaps and got tests (the default half-life, the inflow window's first instant and zero, stopping exactly at the target, a `cites` or `related` link not holding a chunk back, `unpin`, the regime words); the last gap was a test of my own whose right and wrong answers were both 10 bytes, fixed and rerun (`report`: 30 mutants, 29 caught, 1 unviable). Tests were written before the code.
+
+Accepted, not caught (4): the failed-archive count and its exit (`maintain.rs` `+=` twice and `> 0`), which only runs when an archive fails mid-apply, and `parse_budget`'s `> 0` filter on a stored budget, which only a hand-corrupted record reaches. Neither can be reached from a test without a fault-injecting store.
