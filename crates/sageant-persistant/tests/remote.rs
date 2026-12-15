@@ -383,3 +383,37 @@ fn a_newer_marker_refuses_remote_links_and_a_corrupt_record_is_named() {
         })
     );
 }
+
+#[test]
+fn a_reverse_entry_filed_under_the_wrong_graph_or_chunk_is_corrupt() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = open(&dir);
+    let a = put(&p, "mine");
+    let t = remote(b"them", "x");
+    let other_chunk = remote(b"them", "y");
+    let other_graph = remote(b"someone else", "x");
+    for (wrong, label) in [(&other_chunk, "chunk"), (&other_graph, "graph")] {
+        let record = sageant::RemoteLink::new(
+            a.clone(),
+            1,
+            LinkKind::Cites,
+            wrong.clone(),
+            None,
+            Timestamp(2),
+        );
+        p.put_raw_for_test(
+            &format!(
+                "y/{}/{}/Cites/{}",
+                t.graph(),
+                t.chunk().as_str(),
+                a.as_str()
+            ),
+            record.encode(),
+        );
+        assert_eq!(
+            p.remote_links_to(t.graph(), t.chunk()),
+            Err(Error::Corrupt("key does not match record")),
+            "{label}"
+        );
+    }
+}

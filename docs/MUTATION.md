@@ -248,3 +248,7 @@ Windows, `-j 2`, `--no-shuffle`, `--all-features`, file `crates/sageant-persista
 
 Windows, `-j 2`, `--no-shuffle`, `--all-features`, `-p sageant`, file `src/address.rs` only, **not a full run**. 36 mutants: 27 caught, 9 unviable, 0 missed, 0 timeouts. Tests (`tests/address.rs`, 12) were written before the code and failed to compile until it existed.
 
+## Run 14: the X4 records (0.4.7)
+
+Windows, `-j 2`, `--no-shuffle`, `--all-features`, **not a full run**: the code this release added, selected by function name. Core (`src/remote.rs`, `RemoteLink` in `src/record.rs`): 34 mutants, 28 caught, 5 unviable, 1 missed. Persistent store (`graph_id`, `raise_format`, `link_remote`, `remote_links_from`/`_to`, `scan_remote`, the two key builders, `removal_ops`, `mark_format`, `check_format`): 21 mutants, 14 caught, 6 unviable, 1 missed. Both misses were mine and are killed: a stub with a label and an empty snippet (the decoder's "no stub" test used `&&`), and a reverse entry filed under the right graph but the wrong chunk, or the reverse (the check used `||`). The reruns: 3 mutants, 2 caught, 1 unviable; and 5 mutants, 4 caught, 1 unviable. Tests were written before the code.
+

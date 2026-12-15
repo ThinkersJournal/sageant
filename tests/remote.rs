@@ -84,6 +84,7 @@ fn a_remote_link_round_trips_with_and_without_a_stub() {
     for stub in [
         None,
         Some(Stub::new("Title", "Snippet\nwith a line break").unwrap()),
+        Some(Stub::new("Title only", "").unwrap()),
     ] {
         let link = RemoteLink::new(
             from(),
