@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+mod address;
 mod decay;
 mod error;
 mod graph;
@@ -25,6 +26,7 @@ mod store;
 mod worth;
 mod writer;
 
+pub use address::{Address, GraphId, Pin, PinCheck};
 pub use decay::{
     DecayMaintainer, DecayParams, DecayReport, DecayStore, Regime, check_pin_cap, pinned_bytes,
 };

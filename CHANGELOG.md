@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.6
+
+- X4, second release (types only; no storage change): `GraphId` (64 lowercase hex; `from_seed` hashes caller-supplied bytes, nothing here draws randomness), `Pin` (version, hash algorithm, content hash; `check` gives `PinCheck::{Match, Mismatch, Unverifiable}`) and `Address` (graph, chunk, optional pin) with the text form `sageant:1:<graph>/<chunk>[@<version>:<algorithm>:<hash>]`: lowercase ASCII, scheme-versioned (any other prefix is refused), plain decimal versions from 1. A truncated SHA-256 and an algorithm sageant cannot check are never a match; another algorithm is kept as written and reads as `Unverifiable`. Additive: new types only.
+
 ## 0.4.5
 
 - X4, first release (the marker only; no cross-graph records yet): the persistent store writes a store-format marker (`m/format`, now 1) on its first write, and refuses every write to a store whose marker is newer than this build knows (`Error::StoreFormat { found, supported }`) or is not a number (`Corrupt("store format")`); reads are unaffected. Opening writes nothing; a store from before the marker is marked on its first write and works as before. The check is part of each write's atomic batch, so a marker that changes mid-write is caught. Why: a later release adds records an older build would not know to remove on `forget`; builds from this release on stop short of that. A build older than this one cannot be stopped, so do not point an older sageant at a store a later release has written. New `PersistStore::store_format()`, `STORE_FORMAT`. Not breaking: `Error` is non-exhaustive.
