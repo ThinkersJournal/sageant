@@ -29,7 +29,61 @@ fn a_claim_from_an_unknown_source_with_no_evidence_is_unrated_not_a_guess() {
     let claim = put(&mut s, "the claim", Origin::Web, "https://a.example");
     let r = rate(&s, &claim, &Policy::proposed());
     assert_eq!(r.level(), Level::Unrated);
-    assert!(!r.reasons().is_empty());
+    assert!(
+        r.reasons()
+            .iter()
+            .any(|x| x.contains("too little evidence")),
+        "{:?}",
+        r.reasons()
+    );
+}
+
+#[test]
+fn the_proposed_values_are_the_notes() {
+    let p = Policy::proposed().params();
+    assert_eq!(p.baseline, 0.5);
+    assert_eq!(p.prior_strength, 4.0);
+    assert_eq!(p.half_life, 15_552_000_000); // 180 days in milliseconds
+}
+
+#[test]
+fn a_source_exactly_at_the_baseline_is_not_poor_and_support_met_by_a_contradiction_is_capped() {
+    let mut s = MemoryStore::new();
+    let claim = put(&mut s, "the claim", Origin::Web, "https://mid.example");
+    let policy = Policy::proposed();
+    let mut record = SourceRecord::new(policy.params());
+    for ok in [true, true, false, false] {
+        record.observe(
+            "Web/https://mid.example".to_owned(),
+            "overall".to_owned(),
+            ok,
+            NOW,
+        );
+    }
+    let m = map_claim(&s, &claim).unwrap();
+    let r = derive_level(&policy, &record, &m, NOW).unwrap();
+    assert_eq!(
+        r.level(),
+        Level::Unproven,
+        "reliability is exactly 0.5: {:?}",
+        r.reasons()
+    );
+    // Two supporters against one contradiction: the contradiction caps it at unproven.
+    for (t, src) in [("a", "https://a.example"), ("b", "https://b.example")] {
+        let x = put(&mut s, t, Origin::Web, src);
+        link(&mut s, &claim, LinkKind::CorroboratedBy, &x);
+    }
+    let c = put(&mut s, "no", Origin::Tool, "calc 1.0");
+    link(&mut s, &claim, LinkKind::ContradictedBy, &c);
+    let m = map_claim(&s, &claim).unwrap();
+    let r = derive_level(&policy, &record, &m, NOW).unwrap();
+    assert_eq!(
+        (r.independent_supporters(), r.independent_contradictors()),
+        (2, 1)
+    );
+    assert_eq!(r.level(), Level::Unproven);
+    let none = rate(&s, &claim, &Policy::proposed());
+    assert_eq!(none.independent_contradictors(), 1);
 }
 
 #[test]
@@ -104,6 +158,7 @@ fn independent_contradiction_lowers_the_level() {
     let c2 = put(&mut s, "no again", Origin::Tool, "calc 1.0");
     link(&mut s, &claim, LinkKind::ContradictedBy, &c2);
     assert_eq!(rate(&s, &claim, &p).level(), Level::Low);
+    assert_eq!(rate(&s, &claim, &p).independent_contradictors(), 2);
     // Support that matches the contradiction does not rescue it.
     let a = put(&mut s, "yes", Origin::Web, "https://b.example");
     let b = put(&mut s, "yes too", Origin::Web, "https://c.example");

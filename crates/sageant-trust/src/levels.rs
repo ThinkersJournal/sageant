@@ -178,13 +178,11 @@ pub fn derive_level(
         .reasons
         .iter()
         .all(|r| r.rule != "record.baseline-only");
-    let Credence::Point(mut p) = verdict.value else {
+    let Credence::Point(p) = verdict.value else {
         unreachable!("the record gives a point")
     };
     let mut configured = false;
     if !observed && policy.configured.contains(mapped.source()) {
-        let (b, k) = (policy.params.baseline, policy.params.prior_strength);
-        p = (b * k + 1.0) / (k + 1.0);
         configured = true;
         reasons.push("source has the owner's configured day-one prior".to_owned());
     } else if observed {
