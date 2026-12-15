@@ -124,7 +124,11 @@ fn case_e_evidence_without_a_source_is_not_passed_on() {
             "{cases:?}"
         );
     }
-    assert!(m.refusals().iter().all(|r| !r.reason().is_empty()));
+    assert!(
+        m.refusals()
+            .iter()
+            .all(|r| r.reason() == "the evidence has no source")
+    );
 }
 
 #[test]
@@ -214,6 +218,11 @@ fn evidence_from_a_removed_chunk_is_not_passed_on() {
     assert_eq!(m.refusals().len(), 1);
     assert_eq!(m.refusals()[0].case(), RefusalCase::Removed);
     assert_eq!(m.refusals()[0].target(), Some(&gone));
+    assert_eq!(
+        m.refusals()[0].reason(),
+        "the evidence was forgotten or purged"
+    );
+    assert_eq!(m.refusals()[0].kind(), Some(LinkKind::CorroboratedBy));
 }
 
 #[test]
@@ -239,4 +248,19 @@ fn the_mapping_is_the_same_every_time() {
     let b = map_claim(&s, &claim).unwrap();
     assert_eq!(a.supporters(), b.supporters());
     assert_eq!(a.source(), b.source());
+}
+
+#[test]
+fn debug_output_names_the_claim_and_the_evidence_and_never_the_text() {
+    let mut s = MemoryStore::new();
+    let claim = put(&mut s, "secret claim text", Origin::User, "me");
+    let a = put(&mut s, "secret support text", Origin::Web, "w");
+    link(&mut s, &claim, LinkKind::CorroboratedBy, &a);
+    let shown = format!("{:?}", map_claim(&s, &claim).unwrap());
+    assert!(shown.starts_with("MappedClaim"), "{shown}");
+    assert!(
+        shown.contains(claim.as_str()) && shown.contains(a.as_str()),
+        "{shown}"
+    );
+    assert!(!shown.contains("secret"), "{shown}");
 }
