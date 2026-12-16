@@ -1518,3 +1518,34 @@ fn search_in_a_collection_finds_what_is_shared_into_it_at_the_shown_version() {
     );
     assert!(hits("zebrafish", "team").trim().is_empty());
 }
+
+#[test]
+fn search_rebuilds_an_index_that_exists_but_is_empty_while_the_store_is_not() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let id = put_in(a.path(), "lemur field notes", "notes");
+    // Home b gets an empty index (a search on an empty store), then a's store: store full, index empty.
+    let o = run(b.path(), &["search", "lemur"]);
+    assert!(
+        o.status.success() && out(&o).trim().is_empty(),
+        "{}",
+        err(&o)
+    );
+    assert!(
+        b.path().join("index2.db").exists(),
+        "the empty index exists"
+    );
+    for e in std::fs::read_dir(a.path()).unwrap() {
+        let p = e.unwrap().path();
+        if p.file_name()
+            .unwrap()
+            .to_string_lossy()
+            .starts_with("store.db")
+        {
+            std::fs::copy(&p, b.path().join(p.file_name().unwrap())).unwrap();
+        }
+    }
+    assert!(out(&run(b.path(), &["search", "lemur"])).contains(&id));
+    // And a store with nothing in it is not "rebuilt" into hits that are not there.
+    let c = tempfile::tempdir().unwrap();
+    assert!(out(&run(c.path(), &["search", "lemur"])).trim().is_empty());
+}
