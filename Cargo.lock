@@ -1419,12 +1419,14 @@ name = "sageant-cli"
 version = "0.4.9"
 dependencies = [
  "clap",
+ "epistemologicant-record",
  "persistant",
  "rmcp",
  "sageant",
  "sageant-lexical",
  "sageant-mcp",
  "sageant-persistant",
+ "sageant-trust",
  "serde_json",
  "tempfile",
  "tokio",
