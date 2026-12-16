@@ -13,14 +13,22 @@ sageant get 0a02                                            # an id prefix is en
 
 There is no setup step: the first command creates the store in your user data directory (`sageant where` prints it;
 set `SAGEANT_HOME` or pass `--home <DIR>` to move it). `sageant --help` lists the commands: `put get list search history
-links link archive unarchive forget purge add export import reindex info where serve`.
+links link archive unarchive forget purge add export import reindex info where serve trust share unshare pin unpin
+budget maintain`.
+
+Link kinds are spelled exactly `PartOf`, `DerivedFrom`, `Cites`, `Related`, `CorroboratedBy` or `ContradictedBy`; `link` and
+`archive` print nothing when they work (the exit status says so). `cargo install sageant-cli` builds from source and takes
+several minutes (about seven on one Windows machine).
 
 `purge` needs you at a terminal to type a confirmation. `forget` either erases the chunk from the store files or only
 makes it unretrievable, depending on the storage backend: `sageant info` says which, and the table in the main README
-(<https://github.com/ThinkersJournal/sageant#removing-things>) is the single source.
+(<https://github.com/ThinkersJournal/sageant#removing-things>) is the single source. `forget` removes the chunk and its
+own links; links other chunks made to it stay (`sageant links` on them still lists them), and an export keeps them,
+naming the forgotten chunk's id. That is how it behaves today, not a promise.
 
 For an AI client: `sageant serve --allow-write notes` speaks MCP on standard input and output, read-only unless you name
-collections it may write to.
+collections it may write to. It is meant to be started by an MCP client: run by hand with no client it exits at once with
+`cannot start the MCP server: connection closed: initialize request`.
 
 Licensed under either of the Apache License, Version 2.0 (`LICENSE-APACHE`) or the MIT licence (`LICENSE-MIT`), at your
 option.

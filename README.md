@@ -29,16 +29,16 @@ The store is two SQLite files in your user data directory (`%LOCALAPPDATA%\sagea
 `~/Library/Application Support/sageant` on macOS, `$XDG_DATA_HOME/sageant` or `~/.local/share/sageant` elsewhere).
 Set `SAGEANT_HOME` or pass `--home <DIR>` to keep it somewhere else.
 
-Other commands: `trust <id>` (the level a chunk has earned and why; `--save` keeps it, `get` then shows it), `history`, `links`, `link <from> <kind> <to>` (the kind is spelled `PartOf`, `DerivedFrom`, `Cites`, `Related`, `CorroboratedBy` or `ContradictedBy`), `archive`, `unarchive`, `forget`, `purge`, `export`, `import`, `reindex`, `info` (which storage backend PersistAnt chose, and why), `serve`.
+Other commands: `trust <id>` (the level a chunk has earned and why; `--save` keeps it, `get` then shows it), `history`, `links`, `link <from> <kind> <to>` (the kind is spelled exactly `PartOf`, `DerivedFrom`, `Cites`, `Related`, `CorroboratedBy` or `ContradictedBy`; `related` is refused), `archive`, `unarchive`, `forget`, `purge`, `export`, `import`, `reindex`, `info` (which storage backend PersistAnt chose, and why), `serve`. `link` and `archive` print nothing when they work; the exit status says so. `cargo install sageant-cli` builds from source and takes several minutes (about seven on one Windows machine).
 
 Back up with `sageant export --out backup.jsonl`; restore (or move to another machine) with `sageant import backup.jsonl`,
-which is safe to repeat. A store with shares (see below) exports them too, as export version 2; a sageant that only knows version 1 refuses such a file whole, since it cannot represent the shares, and a store without shares still writes version 1. Forgotten chunks are not in an export, so importing an older backup brings a chunk you have since forgotten back: forget it again afterwards. `sageant --help` lists
+which is safe to repeat. A store with shares (see below) exports them too, as export version 2; a sageant that only knows version 1 refuses such a file whole, since it cannot represent the shares, and a store without shares still writes version 1. A forgotten chunk's content is not in an export, so importing an older backup brings a chunk you have since forgotten back: forget it again afterwards. A link another chunk made to a chunk you forgot is still in the export, and it names the forgotten chunk's id; import skips a link whose target is not there. `sageant --help` lists
 them all.
 
 ## Removing things
 
 - **archive** keeps a chunk but takes it out of search and listings (`sageant list --all` shows it).
-- **forget** removes a chunk's content and leaves a minimal tombstone. `sageant info` says how your backend gets rid of
+- **forget** removes a chunk's content and its own links and leaves a minimal tombstone. Links other chunks made to it stay: `sageant links` on them still lists the link, and the library marks it as pointing at a removed chunk. That is what the code does today, not a promise about what a forgotten chunk's id reveals. `sageant info` says how your backend gets rid of
   the bytes, and this table is the single source for what each means (the other docs link here rather than restate it):
 
   | Backend (PersistAnt id) | Who has it | What `forget` does | Checked by |

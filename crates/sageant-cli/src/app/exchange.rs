@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! `sageant export` and `sageant import`: a plain JSON-lines file of every version of every chunk and every link,
-//! for backup and for moving a store. Forgotten chunks are gone and are not in it; neither are tombstones or the audit
-//! log. Importing is idempotent: what is already there is skipped.
+//! for backup and for moving a store. A forgotten chunk's content is not in it, and neither are tombstones or the audit
+//! log; a link another chunk made to a forgotten chunk is, and names its id (import skips it). Importing is idempotent: what is already there is skipped.
 //!
 //! Format: the first line is `{"sageant_export":1}`; then one JSON object per line, either
 //! `{"type":"chunk","id","version","collection","kind","content","origin","source","status","created_at"}` (one per
