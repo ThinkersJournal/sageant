@@ -651,7 +651,7 @@ fn search(
                     }
                 }
             }
-            hits.sort_by(|a, b| b.score().cmp(&a.score()));
+            hits.sort_by_key(|a| std::cmp::Reverse(a.score()));
             hits.truncate(limit);
         }
     }
