@@ -12,6 +12,7 @@ use crate::model::{
 };
 use crate::reader::{Filter, Reader};
 use crate::screen::SecretScreen;
+use crate::share::Share;
 use crate::trust::{TrustSnapshot, TrustStore};
 use crate::worth::{WORTH_MODEL, Worth, WorthSnapshot, WorthStore};
 use crate::writer::Writer;
@@ -31,6 +32,8 @@ pub struct MemoryStore {
     worth: BTreeMap<(ChunkId, u32, String), WorthSnapshot>,
     /// Derived trust snapshots by (chunk, version, model); removed with the chunk.
     trust: BTreeMap<(ChunkId, u32, String), TrustSnapshot>,
+    /// Shares by (collection, chunk): a lineage listed in a collection other than its home.
+    shares: BTreeMap<(String, ChunkId), Share>,
     audit: Vec<AuditEvent>,
     /// Set while a `Writer` call runs: names the actor on every entry that call appends.
     acting: Option<String>,
@@ -175,13 +178,14 @@ impl MemoryStore {
     #[must_use]
     pub fn dump_all_text(&self) -> String {
         format!(
-            "{:?}{:?}{:?}{:?}{:?}{:?}{:?}",
+            "{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}",
             self.lineages,
             self.links,
             self.tombstones,
             self.review,
             self.worth,
             self.trust,
+            self.shares,
             self.audit
         )
     }
@@ -243,6 +247,7 @@ impl MemoryStore {
         self.links.remove(id);
         self.worth.retain(|(chunk, _, _), _| chunk != id);
         self.trust.retain(|(chunk, _, _), _| chunk != id);
+        self.shares.retain(|(_, chunk), _| chunk != id);
         self.pins.remove(id);
         self.flag_derived_from(id);
         self.tombstones.insert(id.clone(), tombstone);
@@ -278,6 +283,7 @@ impl MemoryStore {
         self.links.remove(id);
         self.worth.retain(|(chunk, _, _), _| chunk != id);
         self.trust.retain(|(chunk, _, _), _| chunk != id);
+        self.shares.retain(|(_, chunk), _| chunk != id);
         self.pins.remove(id);
         self.flag_derived_from(id);
         self.tombstones.remove(id);
@@ -739,6 +745,96 @@ impl WorthStore for MemoryStore {
             .iter()
             .filter(|((chunk, _, _), _)| chunk == id)
             .map(|(_, snapshot)| snapshot.clone())
+            .collect())
+    }
+}
+
+impl MemoryStore {
+    /// List `chunk` in `collection` too, without copying it: a membership, optionally pinned to one version. The chunk
+    /// stays in its home collection. Sharing is membership, not visibility. Audited as `share` with the collection.
+    ///
+    /// # Errors
+    /// `NotFound` for an unknown chunk or a collection nothing is homed in (a share never creates a collection),
+    /// `Forgotten`, `Invalid("share home")` for the chunk's own collection, `Invalid("share pin")` for a version it has
+    /// not reached (or 0), `DuplicateLink` if it is already listed there.
+    pub fn share(
+        &mut self,
+        collection: &str,
+        chunk: &ChunkId,
+        pin: Option<u32>,
+        at: Timestamp,
+    ) -> Result<(), Error> {
+        let lineage = self.lineage(chunk)?;
+        let head = lineage.last().ok_or(Error::NotFound)?.version;
+        let home = lineage.last().ok_or(Error::NotFound)?.collection.clone();
+        if !self
+            .lineages
+            .values()
+            .any(|v| v.last().is_some_and(|c| c.collection == collection))
+        {
+            return Err(Error::NotFound);
+        }
+        if home == collection {
+            return Err(Error::Invalid("share home"));
+        }
+        if pin.is_some_and(|v| v == 0 || v > head) {
+            return Err(Error::Invalid("share pin"));
+        }
+        let key = (collection.to_owned(), chunk.clone());
+        if self.shares.contains_key(&key) {
+            return Err(Error::DuplicateLink);
+        }
+        self.shares.insert(
+            key,
+            Share {
+                collection: collection.to_owned(),
+                chunk: chunk.clone(),
+                pin,
+                at,
+            },
+        );
+        self.record(at, Action::Share, Some(chunk), "", collection);
+        Ok(())
+    }
+
+    /// Remove `chunk`'s listing in `collection`. The chunk and its other shares are untouched. Audited.
+    ///
+    /// # Errors
+    /// `NotFound` if it is not listed there.
+    pub fn unshare(
+        &mut self,
+        collection: &str,
+        chunk: &ChunkId,
+        at: Timestamp,
+    ) -> Result<(), Error> {
+        self.shares
+            .remove(&(collection.to_owned(), chunk.clone()))
+            .ok_or(Error::NotFound)?;
+        self.record(at, Action::Unshare, Some(chunk), "", collection);
+        Ok(())
+    }
+
+    /// The chunks shared into `collection`, ordered by chunk id.
+    #[must_use]
+    pub fn shares_in(&self, collection: &str) -> Vec<Share> {
+        self.shares
+            .iter()
+            .filter(|((c, _), _)| c == collection)
+            .map(|(_, s)| s.clone())
+            .collect()
+    }
+
+    /// The collections `chunk` is shared into, ordered by name.
+    ///
+    /// # Errors
+    /// `NotFound` or `Forgotten`.
+    pub fn shares_of(&self, chunk: &ChunkId) -> Result<Vec<Share>, Error> {
+        self.lineage(chunk)?;
+        Ok(self
+            .shares
+            .iter()
+            .filter(|((_, id), _)| id == chunk)
+            .map(|(_, s)| s.clone())
             .collect())
     }
 }
