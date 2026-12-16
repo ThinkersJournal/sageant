@@ -1,8 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Docs and tests only, no behaviour change: the READMEs now list every command (`trust`, `share`, `unshare`, `pin`, `unpin`, `budget`, `maintain`), say that link kinds are case-sensitive, that `link` and `archive` print nothing on success, that a bare `serve` exits with "connection closed: initialize request", and that building takes several minutes. They also state what `forget` does with links other chunks made to the forgotten chunk today: they stay, an export keeps them naming its id, and an import skips them. A test pins that.
+
 ## 0.4.18
 
 - `MemoryStore` now has the remote-link methods `PersistStore` has: `graph_id`, `link_remote`, `unlink_remote`, `remote_links_from` and `remote_links_to`, with the same rules, errors and audit reasons (`remote <kind>`), and forget and purge remove a chunk's remote links and stubs. Additive; a `MemoryStore` gets a graph id of its own when first asked, different for every store, so ids do not survive a restart. The same tests pass on both stores.
+
 
 ## 0.4.17
 
