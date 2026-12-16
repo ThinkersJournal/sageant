@@ -272,6 +272,10 @@ Windows, `-j 2`, `--no-shuffle`, `--all-features`, `-p sageant -p sageant-persis
 
 Windows, `-j 2`, `--no-shuffle`, `--all-features`, `-p sageant-cli`, lines of `search` only, **not a full run**. 10 mutants: 7 caught, 3 missed, all in the older "index is empty but the store is not" guard at the top of `search` (not the new code), which no test reached because `App::open` already rebuilds a missing index. Killed 2 of the 3 with a test that gives a store a populated store file and an empty index file (and a store with nothing in it). Rerun of that line: 4 mutants, 3 caught, 1 missed. **Not killed, equivalent:** `&&` to `||` makes the guard rebuild the index whenever the store is non-empty, not only when the index is empty; a rebuild is idempotent, so output is identical and only the cost differs. Separately, the first (cut-off) run showed one miss in `utc` (`/` to `%`, `app.rs` line 691), in the older history-time code, not touched here.
 
+## Run 20: `unlink_remote` (X4)
+
+Windows, `-j 2`, `--no-shuffle`, `--all-features`, `-p sageant-persistant`, functions matching `unlink_remote` only, **not a full run**. cargo-mutants found 1 mutant (the whole body replaced by `Ok(())`), caught. The function has no operators of its own for it to mutate; its guards (local address, missing link, forgotten source, audit text, both deletes) are pinned by the three tests in `tests/unlink_remote.rs`, and removing the reverse-record delete by hand fails one of them.
+
 ## Run 21: export version 2 and shares (X5)
 
 Windows, `-j 2`, `--no-shuffle`, `--all-features`, `-p sageant-cli`, file `crates/sageant-cli/src/app/exchange.rs` only, **not a full run**. 58 mutants: 53 caught, 3 unviable, 2 missed, both `+=` on the skipped counter for a share that is already there. Killed by asserting the exact skipped count (3: two chunk versions and the share) on re-import. Rerun of that line: 3 mutants, 3 caught. Nothing left uncaught or untried in this file.
