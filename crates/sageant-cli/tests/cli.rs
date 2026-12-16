@@ -1596,6 +1596,8 @@ fn export_and_import_carry_shares_and_a_file_with_shares_says_version_2() {
         "{}",
         err(&again)
     );
+    // Two chunk versions and the one share were already there: exactly three skipped.
+    assert!(err(&again).contains("skipped 3 "), "{}", err(&again));
     assert_eq!(
         out(&run(b.path(), &["list", "--collection", "team"]))
             .lines()
