@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.13
 
 - X4: `PersistStore::unlink_remote(from, kind, target, at)` deletes one link to a chunk in another graph together with its stub (forward and reverse records, overwriting where the backend can). Other links and the chunk are untouched; the store-format marker stays raised. Audited as the new `Action::Unlink` with the reason `remote <Kind>`, never the stub text. Library only (the CLI has no remote-link commands yet). Additive.
 
