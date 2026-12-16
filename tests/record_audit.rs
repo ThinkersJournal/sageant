@@ -6,7 +6,7 @@ fn id() -> ChunkId {
     ChunkId::parse(&"ab".repeat(32)).unwrap()
 }
 
-const ALL: [Action; 10] = [
+const ALL: [Action; 13] = [
     Action::Put,
     Action::Supersede,
     Action::Link,
@@ -17,6 +17,9 @@ const ALL: [Action; 10] = [
     Action::Purge,
     Action::Refused,
     Action::Overridden,
+    Action::Share,
+    Action::Unshare,
+    Action::Unlink,
 ];
 
 #[test]

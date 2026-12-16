@@ -283,3 +283,18 @@ Windows, `-j 2`, `--no-shuffle`, `--all-features`, `-p sageant-cli`, file `crate
 ## Run 22: remote links in export and import (X4)
 
 Windows, `-j 2`, `--no-shuffle`, `--all-features`, `-p sageant-cli`, file `crates/sageant-cli/src/app/exchange.rs` only, **not a full run**. 69 mutants: 66 caught, 3 unviable, 0 missed. Nothing left uncaught or untried in this file.
+
+## Run 23: the first full-workspace run (main 62c9456, 0.4.15)
+
+Windows, `-j 2`, `--no-shuffle`, `--all-features`, `cargo mutants --workspace` over every crate, **a full run**: **1628 mutants** (listed first with `--list`), took 3 h. **1344 caught, 234 unviable, 43 missed, 7 timeouts** (1344 + 234 + 43 + 7 = 1628). Several `#[cfg(unix)]` tests did not run on this host, so a miss may be killed on Linux CI; that is not claimed.
+
+**Killed (20 of the 43), by new tests, each seen failing under its own mutant by re-running cargo-mutants on the functions concerned (`Action::parse`/`MemoryStore::purge`: 21 mutants, 20 caught, 1 unviable; `parse_budget`: 5 of 5 caught; `utc`/`list`/`add`: 94 mutants, 89 caught, 4 missed, 1 unviable):**
+`lifecycle.rs:274` the `"unlink"` arm of `Action::parse` (the audit-name round trip now lists Share, Unshare and Unlink); `store.rs:285` the trust cleanup in `MemoryStore::purge` (a test purges a live chunk and checks another chunk's snapshots stay); `app.rs:611` the archived-share check in `list`; fourteen mutants in `utc` (`app.rs:707` to `712`), by 17 instants computed independently with Python, including leap days and month and year boundaries; `add.rs:145` two mutants (a file whose text is not NFC counts as unreadable); `decay.rs:30` `parse_budget` accepting 0 (a stored budget of 0 is corrupt).
+
+**Not reproduced on the rerun:** `add.rs:104` `+= to *=` was not reported missed (the group had 1 unviable; I did not find out which).
+
+**Not killed (22), with the reason:**
+- Same behaviour as the original, so no test can tell them apart: `sha256.rs:31` and `:38` (3 mutants: `^` to `|` on the choose and majority functions, whose bits are disjoint or whose OR is the majority); `sageant-mcp` `Grants::read_only` to `Default::default()` (it is `default()`); `app.rs:634` `&&` to `||` in the empty-index guard (the rebuild is idempotent); `app.rs:278` removing `!` in `App::open` (`search` rebuilds a missing index itself); `sageant-mcp` `fit` at `lib.rs:249` (2 mutants: a larger search range that no probe reaches, because the whole text is known not to fit); `app.rs:700` `utc` fallback `unwrap_or(i64::MAX / 2)` (unreachable: a `u64` of seconds over 86 400 always fits).
+- Need a condition the tests cannot make here: `add.rs:64`, `:75`, `:80` (6 mutants: metadata unreadable mid-walk, a junction resolving outside, special file types), `:104` `-=` (a file resolving outside between walking and reading), `:113` (2 mutants: a read error on a file that opened); `maintain.rs:103` and `:106` (3 mutants: need an archive step that fails, so fault injection); `persistant lib.rs:646` the `erased` guard to `true` (differs only when a backend refuses a batch that has no erasing deletes, which neither backend nor the test hook produces).
+
+**Timeouts (7): the mutant makes the code never finish, so it is detected by the hang, not missed:** `sageant-mcp` `fit` at `lib.rs:250` (2: the binary search no longer narrows) and `PersistStore::list` at `lib.rs:1101` to `1104` (5: the regrouping loop no longer advances).

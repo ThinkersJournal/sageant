@@ -1628,3 +1628,41 @@ fn an_export_from_a_newer_sageant_and_a_share_in_a_version_1_file_are_refused_wh
         err(&o)
     );
 }
+
+#[test]
+fn an_archived_chunk_shared_into_a_collection_is_listed_there_only_with_all() {
+    let home = tempfile::tempdir().unwrap();
+    let mine = put_in(home.path(), "an archived owl note", "notes");
+    put_in(home.path(), "team note", "team");
+    assert!(run(home.path(), &["share", &mine, "team"]).status.success());
+    assert!(run(home.path(), &["archive", &mine]).status.success());
+    let plain = out(&run(home.path(), &["list", "--collection", "team"]));
+    assert!(
+        !plain.contains(&mine),
+        "an archived shared chunk is hidden by default: {plain}"
+    );
+    let all = out(&run(
+        home.path(),
+        &["list", "--collection", "team", "--all"],
+    ));
+    assert!(
+        all.contains(&mine) && all.contains("[shared from notes]"),
+        "{all}"
+    );
+}
+
+#[test]
+fn add_counts_a_file_whose_text_is_not_nfc_as_unreadable_and_adds_the_others() {
+    let home = tempfile::tempdir().unwrap();
+    let notes = tempfile::tempdir().unwrap();
+    write(&notes.path().join("fine.txt"), "an ordinary note");
+    // "e" followed by a combining acute accent: valid UTF-8 but not normalised, which a store refuses.
+    write(&notes.path().join("decomposed.txt"), "cafe\u{301} notes");
+    let o = run(home.path(), &["add", notes.path().to_str().unwrap()]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert!(
+        err(&o).contains("added 1 (0 already present); skipped: 0 links, 0 outside the folder, 0 too large, 1 unreadable, 0 other files"),
+        "{}",
+        err(&o)
+    );
+}

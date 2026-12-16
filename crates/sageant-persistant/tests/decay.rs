@@ -149,3 +149,21 @@ fn two_writers_cannot_take_the_pins_over_the_cap_together() {
     );
     assert_eq!(p.pins().unwrap().into_iter().collect::<Vec<_>>(), vec![b]);
 }
+
+#[test]
+fn a_stored_budget_of_zero_or_not_a_number_is_corrupt_and_one_is_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = open(dir.path());
+    // Only a budget above zero can have been written by `set_budget`; anything else in the key is corruption.
+    s.put_raw_for_test("b/notes", b"1".to_vec());
+    assert_eq!(
+        s.budget("notes"),
+        Ok(Some(1)),
+        "positive control: the smallest valid budget"
+    );
+    s.put_raw_for_test("b/notes", b"0".to_vec());
+    assert_eq!(s.budget("notes"), Err(Error::Corrupt("budget")));
+    assert_eq!(s.budgets(), Err(Error::Corrupt("budget")));
+    s.put_raw_for_test("b/notes", b"lots".to_vec());
+    assert_eq!(s.budget("notes"), Err(Error::Corrupt("budget")));
+}
