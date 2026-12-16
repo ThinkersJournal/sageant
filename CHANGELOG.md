@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- X5: `sageant export` and `import` carry shares. A store with at least one share writes `{"sageant_export":2}` and `{"type":"share","collection","chunk","pin","created_at"}` lines; a store without shares still writes version 1, byte for byte as before. `import` reads versions 1 and 2, refuses a newer version ("made by a newer sageant") and a share line in a version 1 file, whole, naming the line, and an older build refuses a version 2 file instead of silently dropping the shares. Importing is idempotent (an existing share is skipped). The import summary adds `, N shares` only when the file had share lines. Remote links (X4) are still not exported.
+
 ## 0.4.12
 
 - CLI: `sageant search --collection <c>` limits a search to a collection and also finds chunks shared into it (X5), at the version the listing shows (the pin, or the newest), marked `[shared from <home>]`. Without `--collection` nothing changes. Not covered by a CLI test: a pinned share whose chunk has a newer version (the CLI cannot make a second version; the pin rule itself is `Share::shown_version`, tested in the core). Additive.
