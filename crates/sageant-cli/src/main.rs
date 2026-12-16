@@ -123,6 +123,24 @@ enum Command {
         #[arg(long = "allow-write", value_name = "COLLECTION")]
         allow_write: Vec<String>,
     },
+    /// List a chunk in another collection too, without copying it. Sharing is membership, not visibility: reads are
+    /// open anyway. The collection must already hold something. Float (follow the newest version) unless `--pin`.
+    Share {
+        /// The chunk id or a unique prefix of it.
+        id: String,
+        /// The collection to list it in.
+        collection: String,
+        /// Show this version only, whatever the newest becomes.
+        #[arg(long)]
+        pin: Option<u32>,
+    },
+    /// Remove a chunk's listing in a collection (the chunk stays where it is).
+    Unshare {
+        /// The chunk id or a unique prefix of it.
+        id: String,
+        /// The collection to take it out of.
+        collection: String,
+    },
     /// Bring an archived chunk back into search and listings.
     Unarchive {
         /// The chunk id or a unique prefix of it.
@@ -240,6 +258,16 @@ impl From<Command> for app::Command {
             Command::Forget { id, reason } => Self::Forget { id, reason },
             Command::Purge { id } => Self::Purge { id },
             Command::Serve { allow_write } => Self::Serve { allow_write },
+            Command::Share {
+                id,
+                collection,
+                pin,
+            } => Self::Share {
+                id,
+                collection,
+                pin,
+            },
+            Command::Unshare { id, collection } => Self::Unshare { id, collection },
             Command::Unarchive { id, reason } => Self::Unarchive { id, reason },
             Command::Export { out } => Self::Export { out },
             Command::Import { file } => Self::Import { file },

@@ -117,6 +117,10 @@ pub enum Action {
     /// A write the secret screen flagged was allowed by a caller-held [`SecretOverride`]; the reason is
     /// `secret-override:<class>` and the actor is who allowed it. Never holds the text.
     Overridden,
+    /// A chunk was shared into another collection; the reason is the collection's name.
+    Share,
+    /// A share was removed; the reason is the collection's name.
+    Unshare,
 }
 
 /// A caller-held, per-write permission to store text the secret screen flagged as one class. It covers exactly one
@@ -241,6 +245,8 @@ impl Action {
             Self::Purge => "purge",
             Self::Refused => "refused",
             Self::Overridden => "overridden",
+            Self::Share => "share",
+            Self::Unshare => "unshare",
         }
     }
 
@@ -260,6 +266,8 @@ impl Action {
             "purge" => Self::Purge,
             "refused" => Self::Refused,
             "overridden" => Self::Overridden,
+            "share" => Self::Share,
+            "unshare" => Self::Unshare,
             _ => return Err(Error::Invalid("action")),
         })
     }

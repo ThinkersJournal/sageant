@@ -10,6 +10,7 @@ use crate::Error;
 use crate::lifecycle::{Action, AuditEvent, Tombstone};
 use crate::model::{Chunk, ChunkId, Confidence, Link, LinkKind, Origin, Status, Timestamp};
 use crate::sha256::sha256_hex;
+use crate::share::Share;
 use crate::store::check_text;
 use crate::trust::TrustSnapshot;
 use crate::worth::{COMPONENT_NAMES, Component, Worth, WorthSnapshot};
@@ -569,5 +570,53 @@ impl TrustSnapshot {
             return Err(Error::Corrupt("not canonical"));
         }
         Ok(snapshot)
+    }
+}
+
+const SHARE_HEADER: &str = "sageant-share/1\n";
+
+impl Share {
+    /// The canonical stored form of this share: a collection name, a chunk id, an optional pin and a time; never content.
+    #[must_use]
+    pub fn encode(&self) -> Vec<u8> {
+        let mut out = SHARE_HEADER.as_bytes().to_vec();
+        put_field(&mut out, "collection", self.collection.as_bytes());
+        put_field(&mut out, "chunk", self.chunk.as_str().as_bytes());
+        let pin = self.pin.map(|v| v.to_string()).unwrap_or_default();
+        put_field(&mut out, "pin", pin.as_bytes());
+        put_field(&mut out, "at", self.at.0.to_string().as_bytes());
+        out
+    }
+
+    /// Read a stored share back, verifying it.
+    ///
+    /// # Errors
+    /// `Corrupt` for anything that is not exactly what `encode` writes, an empty collection or a pin of 0.
+    pub fn decode(bytes: &[u8]) -> Result<Self, Error> {
+        let mut cur = Cursor { rest: bytes };
+        cur.header(SHARE_HEADER)?;
+        let collection = cur.field("collection")?.to_owned();
+        let chunk = id(cur.field("chunk")?)?;
+        let pin_text = cur.field("pin")?;
+        let pin = if pin_text.is_empty() {
+            None
+        } else {
+            Some(number::<u32>(pin_text)?)
+        };
+        let at = Timestamp(number(cur.field("at")?)?);
+        cur.finish()?;
+        if collection.is_empty() || pin == Some(0) {
+            return Err(Error::Corrupt("fields"));
+        }
+        let share = Self {
+            collection,
+            chunk,
+            pin,
+            at,
+        };
+        if share.encode() != bytes {
+            return Err(Error::Corrupt("not canonical"));
+        }
+        Ok(share)
     }
 }

@@ -76,6 +76,10 @@ A chunk can link to a chunk in a different store, named by an address: `sageant:
 - A chunk holds at most 64 remote links. `forget` and `purge` remove a chunk's remote links and stubs from this store and nothing elsewhere.
 - The first remote link raises the store's format marker to 2. A build older than 0.4.5 does not check the marker, so keep it away from a store that has remote links.
 
+## Sharing by reference
+
+`sageant share <id> <collection>` lists a chunk in another collection too, without copying it: the chunk stays one object in its home collection, and `sageant list --collection <collection>` shows it there, marked `[shared from <home>]`. By default the listing follows the chunk's newest version; `--pin N` shows version N only. `sageant unshare <id> <collection>` takes it out again. The target collection must already hold something (a share never creates a collection), a chunk cannot be shared into its own collection, and `forget` and `purge` remove its shares with it. **Sharing is membership, not visibility:** every client can read everything already (the write grants only gate writing), so a share changes where a chunk is listed and nothing about who can see it. The first share raises the store's format marker (see above); search does not follow shares yet, and there is no MCP tool for them.
+
 ## Use it from an AI client (MCP)
 
 `sageant serve` speaks MCP on standard input and output. It is read-only unless you name collections the client may
