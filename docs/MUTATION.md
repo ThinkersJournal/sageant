@@ -263,3 +263,7 @@ Windows, `-j 2`, `--no-shuffle`, `--all-features`, `-p sageant -p sageant-persis
 ## Run 17: X3 display, the CLI `trust` command
 
 Windows, `-j 2`, `--no-shuffle`, `-p sageant-cli`, file `crates/sageant-cli/src/app.rs`, functions matching `trust` or `get` only, **not a full run**. 6 mutants: 6 caught, 0 missed, 0 unviable, 0 timeouts. Tests: `crates/sageant-cli/tests/cli.rs` (the four `trust` tests).
+
+## Run 18: X5 sharing
+
+Windows, `-j 2`, `--no-shuffle`, `--all-features`, `-p sageant -p sageant-persistant -p sageant-cli`, functions matching `share` (case-insensitive) only, **not a full run**. First run: 54 mutants, the 6 misses all in `Share::encode` and `Share::decode` (the core crate's tests never read a stored share, only the persistent crate's did, and each package's mutants run only its own tests). Killed by a core round-trip test with a pinned and a floating share, an empty collection, a pin of 0, a changed header, trailing bytes and a non-canonical time. Rerun of `Share::` over `sageant`: 16 mutants, 13 caught, 3 unviable, 0 missed. Nothing left uncaught or untried.

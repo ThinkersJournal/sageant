@@ -171,3 +171,40 @@ fn purge_removes_memberships_too() {
     s.purge(&mine, &who, Timestamp(9)).unwrap();
     assert!(s.shares_in("team").is_empty());
 }
+
+#[test]
+fn a_share_round_trips_through_its_stored_form_and_decoding_checks_everything() {
+    let chunk = ChunkId::parse(&sageant::sha256_hex(b"x")).unwrap();
+    let floating = sageant::Share::new("team", &chunk, None, Timestamp(5));
+    let pinned = sageant::Share::new("team/sub", &chunk, Some(3), Timestamp(6));
+    for s in [&floating, &pinned] {
+        assert_eq!(&sageant::Share::decode(&s.encode()).unwrap(), s);
+    }
+    assert_ne!(floating.encode(), pinned.encode());
+    assert!(!floating.encode().is_empty());
+    let text = String::from_utf8(pinned.encode()).unwrap();
+    for (from, to) in [
+        ("pin 1\n3", "pin 1\n0"),
+        ("sageant-share/1", "sageant-share/2"),
+        ("collection 8\nteam/sub", "collection 0\n"),
+    ] {
+        assert!(text.contains(from), "{from}");
+        assert!(
+            sageant::Share::decode(text.replace(from, to).as_bytes()).is_err(),
+            "{from} -> {to}"
+        );
+    }
+    let mut trailing = floating.encode();
+    trailing.push(b'x');
+    assert!(sageant::Share::decode(&trailing).is_err());
+    // An empty collection written with a correct length is refused, not only a truncated one.
+    let empty = sageant::Share::new("", &chunk, None, Timestamp(5));
+    assert!(sageant::Share::decode(&empty.encode()).is_err());
+    let zero = sageant::Share::new("team", &chunk, Some(0), Timestamp(5));
+    assert!(sageant::Share::decode(&zero.encode()).is_err());
+    // Not exactly what encode writes: a leading zero in the time.
+    let noncanon = String::from_utf8(floating.encode())
+        .unwrap()
+        .replace("at 1\n5", "at 2\n05");
+    assert!(sageant::Share::decode(noncanon.as_bytes()).is_err());
+}
