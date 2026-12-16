@@ -17,7 +17,7 @@ cargo install sageant-cli
 That puts a `sageant` program on your path. There is no setup step; the first command creates the store.
 
 ```
-sageant put "Owls hunt at night and see well in the dark"     # prints the new chunk's id
+sageant put "Owls hunt at night and see well in the dark"     # prints the new chunk's id, then where it was stored
 sageant search owls
 sageant get 0a02                                              # an id prefix is enough if it is unique
 sageant add ~/notes                                           # put a folder of .txt and .md files (never reads outside it)
@@ -29,10 +29,10 @@ The store is two SQLite files in your user data directory (`%LOCALAPPDATA%\sagea
 `~/Library/Application Support/sageant` on macOS, `$XDG_DATA_HOME/sageant` or `~/.local/share/sageant` elsewhere).
 Set `SAGEANT_HOME` or pass `--home <DIR>` to keep it somewhere else.
 
-Other commands: `history`, `links`, `link`, `archive`, `unarchive`, `forget`, `purge`, `export`, `import`, `reindex`, `info` (which storage backend PersistAnt chose, and why), `serve`.
+Other commands: `history`, `links`, `link <from> <kind> <to>` (the kind is spelled `PartOf`, `DerivedFrom`, `Cites`, `Related`, `CorroboratedBy` or `ContradictedBy`), `archive`, `unarchive`, `forget`, `purge`, `export`, `import`, `reindex`, `info` (which storage backend PersistAnt chose, and why), `serve`.
 
 Back up with `sageant export --out backup.jsonl`; restore (or move to another machine) with `sageant import backup.jsonl`,
-which is safe to repeat. Forgotten chunks are not in an export. `sageant --help` lists
+which is safe to repeat. Forgotten chunks are not in an export, so importing an older backup brings a chunk you have since forgotten back: forget it again afterwards. `sageant --help` lists
 them all.
 
 ## Removing things
@@ -66,6 +66,15 @@ sageant maintain
 ```
 
 A collection over 75% of its budget is brought down to 65%: the chunks with the lowest worth go first (few links, old, seldom revised), the oldest first among equals. A chunk that an active chunk is `PartOf` or `DerivedFrom` stays. Pins and budgets are yours: an AI client over MCP cannot read or change them. They are not in `export`, so set them again after an `import`. `maintain` runs when you run it; nothing runs it in the background.
+
+## Links to other graphs (library only for now)
+
+A chunk can link to a chunk in a different store, named by an address: `sageant:1:<graph id>/<chunk id>`, optionally pinned to a version and a content hash (`@<version>:sha-256:<hash>`). Only the library (`PersistStore::link_remote`) makes them: there is no CLI command, MCP tool, `export` or `import` for them yet, and an `import` file with such a record is refused rather than skipped.
+
+- Four kinds may cross graphs: `Cites`, `Related`, `CorroboratedBy` and `ContradictedBy`. `PartOf` and `DerivedFrom` are refused, since they say a chunk is made of or built from another one in the same store.
+- A link may carry a stub: a short label and snippet copied from the other graph. It is that graph's claim, not a fact: it is screened for secrets, capped at 120 and 400 bytes, and never checked against the target. A pin is checked only for `sha-256` (other algorithms read as unverifiable).
+- A chunk holds at most 64 remote links. `forget` and `purge` remove a chunk's remote links and stubs from this store and nothing elsewhere.
+- The first remote link raises the store's format marker to 2. A build older than 0.4.5 does not check the marker, so keep it away from a store that has remote links.
 
 ## Use it from an AI client (MCP)
 

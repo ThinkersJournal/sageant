@@ -334,9 +334,54 @@ fn the_backend_persistant_chose_is_recorded_and_info_says_why() {
         "{info}"
     );
     assert!(
-        info.lines().count() > 2,
-        "the reasons PersistAnt gave are listed:\n{info}"
+        info.lines().count() <= 5,
+        "plain info is a short summary:\n{info}"
     );
+    assert!(
+        info.contains("--verbose"),
+        "and says how to get more:\n{info}"
+    );
+    let full = out(&run(home.path(), &["info", "--verbose"]));
+    assert!(
+        full.lines().count() > 4 && full.contains(&format!("backend: {}", recorded.trim())),
+        "the reasons PersistAnt gave are listed with --verbose:\n{full}"
+    );
+}
+
+#[test]
+fn history_shows_a_readable_utc_time_and_keeps_epoch_milliseconds_behind_a_flag() {
+    let home = tempfile::tempdir().unwrap();
+    let other = tempfile::tempdir().unwrap();
+    let real = put(other.path(), "x");
+    let file = home.path().join("t.jsonl");
+    std::fs::write(
+        &file,
+        format!(
+            "{{\"sageant_export\":1}}\n{}\n",
+            serde_json::json!({"type":"chunk","id":real,"version":1,"collection":"notes","kind":"note","content":"x","origin":"User","source":"cli","status":"Active","created_at":1_000_000_000_000u64})
+        ),
+    )
+    .unwrap();
+    assert!(
+        run(home.path(), &["import", file.to_str().unwrap()])
+            .status
+            .success()
+    );
+    let h = out(&run(home.path(), &["history", &real]));
+    assert!(h.contains("created 2001-09-09 01:46:40 UTC"), "{h}");
+    let raw = out(&run(home.path(), &["history", "--epoch-ms", &real]));
+    assert!(raw.contains("created 1000000000000 "), "{raw}");
+}
+
+#[cfg(windows)]
+#[test]
+fn where_prints_one_kind_of_slash_on_windows() {
+    let home = tempfile::tempdir().unwrap();
+    let slashed = home.path().to_str().unwrap().replace('\\', "/");
+    let w = out(&run(home.path(), &["--home", &slashed, "where"]));
+    assert!(!w.contains('/'), "{w}");
+    let i = out(&run(home.path(), &["--home", &slashed, "info"]));
+    assert!(!i.lines().next().unwrap().contains('/'), "{i}");
 }
 
 #[test]
@@ -486,6 +531,29 @@ fn a_bad_import_file_is_refused_whole_and_names_the_line() {
         serde_json::json!({"type":"chunk","id":real,"version":1,"collection":"notes","kind":"note","content":"x","origin":"User","source":"cli","status":"Active","created_at":1})
     );
     std::fs::write(&file, good).unwrap();
+    let o = run(home.path(), &["import", file.to_str().unwrap()]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(err(&o).contains("line 3"), "{}", err(&o));
+    assert!(
+        out(&run(home.path(), &["list", "--all"])).trim().is_empty(),
+        "nothing was imported"
+    );
+}
+
+#[test]
+fn an_import_file_with_a_remote_link_record_is_refused_whole_not_silently_dropped() {
+    // Export and import carry local chunks and links only; a record of any other type must not be skipped,
+    // because a skipped record would look like a successful import of a file that said more.
+    let home = tempfile::tempdir().unwrap();
+    let file = home.path().join("remote.jsonl");
+    let other = tempfile::tempdir().unwrap();
+    let real = put(other.path(), "x");
+    let body = format!(
+        "{{\"sageant_export\":1}}\n{}\n{}\n",
+        serde_json::json!({"type":"chunk","id":real,"version":1,"collection":"notes","kind":"note","content":"x","origin":"User","source":"cli","status":"Active","created_at":1}),
+        serde_json::json!({"type":"remote_link","from":real,"kind":"cites","to":"sageant:1:aa/bb"})
+    );
+    std::fs::write(&file, body).unwrap();
     let o = run(home.path(), &["import", file.to_str().unwrap()]);
     assert_eq!(o.status.code(), Some(1));
     assert!(err(&o).contains("line 3"), "{}", err(&o));

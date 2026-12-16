@@ -5,7 +5,7 @@
 
 use persistant::registry::Endpoint;
 use sageant::{Error, NewChunk, Origin, Timestamp};
-use sageant_persistant::{PersistStore, STORE_FORMAT};
+use sageant_persistant::{BASE_FORMAT, PersistStore, STORE_FORMAT};
 
 fn open(dir: &tempfile::TempDir) -> PersistStore {
     PersistStore::open("sqlite", &Endpoint::Path(dir.path().join("s.db"))).unwrap()
@@ -21,11 +21,11 @@ fn a_fresh_store_has_no_marker_until_something_is_written_then_has_this_builds()
     let p = open(&dir);
     assert_eq!(p.store_format().unwrap(), None, "opening must not write");
     p.put(new("a"), Timestamp(1)).unwrap();
-    assert_eq!(p.store_format().unwrap(), Some(STORE_FORMAT));
+    assert_eq!(p.store_format().unwrap(), Some(BASE_FORMAT));
     let raw = p.dump_all_for_test().unwrap();
     let marker: Vec<_> = raw.iter().filter(|(k, _)| k == "m/format").collect();
     assert_eq!(marker.len(), 1, "exactly one marker record");
-    assert_eq!(marker[0].1, STORE_FORMAT.to_string().into_bytes());
+    assert_eq!(marker[0].1, BASE_FORMAT.to_string().into_bytes());
 }
 
 #[test]
@@ -37,7 +37,7 @@ fn a_store_from_before_the_marker_still_opens_reads_and_writes() {
     assert_eq!(p.store_format().unwrap(), None);
     assert_eq!(p.get(&id).unwrap().content(), "a");
     p.put(new("b"), Timestamp(2)).unwrap();
-    assert_eq!(p.store_format().unwrap(), Some(STORE_FORMAT));
+    assert_eq!(p.store_format().unwrap(), Some(BASE_FORMAT));
 }
 
 #[test]

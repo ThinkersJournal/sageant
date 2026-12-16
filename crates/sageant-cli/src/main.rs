@@ -66,6 +66,9 @@ enum Command {
     },
     /// Every version of a chunk.
     History {
+        /// Show times as milliseconds since 1970 instead of a UTC date.
+        #[arg(long)]
+        epoch_ms: bool,
         /// The chunk id or a unique prefix of it.
         id: String,
     },
@@ -182,8 +185,12 @@ enum Command {
     },
     /// Rebuild the search index from the store.
     Reindex,
-    /// Show where the store is and which storage backend PersistAnt chose for it, and why.
-    Info,
+    /// Show where the store is and which storage backend PersistAnt chose for it (`--verbose` gives the reasons).
+    Info {
+        /// Also list why PersistAnt chose that backend.
+        #[arg(long)]
+        verbose: bool,
+    },
     /// Print the data directory.
     Where,
 }
@@ -216,7 +223,7 @@ impl From<Command> for app::Command {
             Command::Get { id, version } => Self::Get { id, version },
             Command::List { collection, all } => Self::List { collection, all },
             Command::Search { query, limit } => Self::Search { query, limit },
-            Command::History { id } => Self::History { id },
+            Command::History { id, epoch_ms } => Self::History { id, epoch_ms },
             Command::Links { id } => Self::Links { id },
             Command::Link { from, kind, to } => Self::Link { from, kind, to },
             Command::Archive { id, reason } => Self::Archive { id, reason },
@@ -254,7 +261,7 @@ impl From<Command> for app::Command {
                 dry_run,
             },
             Command::Reindex => Self::Reindex,
-            Command::Info => Self::Info,
+            Command::Info { verbose } => Self::Info { verbose },
             Command::Where => Self::Where,
         }
     }

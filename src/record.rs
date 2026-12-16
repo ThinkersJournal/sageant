@@ -12,11 +12,13 @@ use crate::model::{Chunk, ChunkId, Confidence, Link, LinkKind, Origin, Status, T
 use crate::sha256::sha256_hex;
 use crate::store::check_text;
 use crate::worth::{COMPONENT_NAMES, Component, Worth, WorthSnapshot};
+use crate::{Address, RemoteLink, Stub};
 
 const CHUNK_HEADER: &str = "sageant-chunk/1\n";
 const LINK_HEADER: &str = "sageant-link/1\n";
 const AUDIT_HEADER: &str = "sageant-audit/1\n";
 const TOMBSTONE_HEADER: &str = "sageant-tombstone/1\n";
+const REMOTE_LINK_HEADER: &str = "sageant-remote-link/1\n";
 
 fn put_field(out: &mut Vec<u8>, name: &str, value: &[u8]) {
     out.extend_from_slice(name.as_bytes());
@@ -177,6 +179,71 @@ impl Chunk {
             return Err(Error::Corrupt("not canonical"));
         }
         Ok(chunk)
+    }
+}
+
+impl RemoteLink {
+    /// The canonical stored form of this remote link. An absent stub is an empty label.
+    #[must_use]
+    pub fn encode(&self) -> Vec<u8> {
+        let mut out = REMOTE_LINK_HEADER.as_bytes().to_vec();
+        put_field(&mut out, "from", self.from.as_str().as_bytes());
+        put_field(
+            &mut out,
+            "from_version",
+            self.from_version.to_string().as_bytes(),
+        );
+        put_field(&mut out, "kind", self.kind.name().as_bytes());
+        put_field(&mut out, "target", self.target.to_string().as_bytes());
+        put_field(
+            &mut out,
+            "label",
+            self.stub.as_ref().map_or("", Stub::label).as_bytes(),
+        );
+        put_field(
+            &mut out,
+            "snippet",
+            self.stub.as_ref().map_or("", Stub::snippet).as_bytes(),
+        );
+        put_field(
+            &mut out,
+            "created_at",
+            self.created_at.0.to_string().as_bytes(),
+        );
+        out
+    }
+
+    /// Read a stored remote link back, verifying it.
+    ///
+    /// # Errors
+    /// `Corrupt` for anything that is not exactly what `encode` writes, or whose kind may not be remote.
+    pub fn decode(bytes: &[u8]) -> Result<Self, Error> {
+        let mut cur = Cursor { rest: bytes };
+        cur.header(REMOTE_LINK_HEADER)?;
+        let from = id(cur.field("from")?)?;
+        let from_version: u32 = number(cur.field("from_version")?)?;
+        let kind = LinkKind::parse(cur.field("kind")?).map_err(|_| Error::Corrupt("kind"))?;
+        if !kind.allows_remote() {
+            return Err(Error::Corrupt("kind"));
+        }
+        let target = Address::parse(cur.field("target")?).map_err(|_| Error::Corrupt("target"))?;
+        let label = cur.field("label")?;
+        let snippet = cur.field("snippet")?;
+        let stub = if label.is_empty() && snippet.is_empty() {
+            None
+        } else {
+            Some(Stub::new(label, snippet).map_err(|_| Error::Corrupt("stub"))?)
+        };
+        let created_at = Timestamp(number(cur.field("created_at")?)?);
+        cur.finish()?;
+        Ok(Self {
+            from,
+            from_version,
+            kind,
+            target,
+            stub,
+            created_at,
+        })
     }
 }
 
