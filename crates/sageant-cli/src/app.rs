@@ -472,8 +472,17 @@ pub fn run(home: Option<PathBuf>, command: Command) -> Result<(), Failure> {
                 .map_err(|e| fail(format!("cannot read {}: {e}", file.display())))?;
             let s = exchange::import(&mut app, &input)?;
             eprintln!(
-                "imported {} chunks ({} versions), {} links; skipped {} already present or not applicable",
-                s.chunks, s.versions, s.links, s.skipped
+                "imported {} chunks ({} versions), {} links{}; skipped {} already present or not applicable",
+                s.chunks,
+                s.versions,
+                s.links,
+                // Only a file that had shares says so, so the line is unchanged for every older file.
+                if s.shares + s.share_lines > 0 {
+                    format!(", {} shares", s.shares)
+                } else {
+                    String::new()
+                },
+                s.skipped
             );
             Ok(())
         }

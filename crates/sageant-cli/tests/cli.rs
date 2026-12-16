@@ -1549,3 +1549,82 @@ fn search_rebuilds_an_index_that_exists_but_is_empty_while_the_store_is_not() {
     let c = tempfile::tempdir().unwrap();
     assert!(out(&run(c.path(), &["search", "lemur"])).trim().is_empty());
 }
+
+#[test]
+fn export_and_import_carry_shares_and_a_file_with_shares_says_version_2() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let mine = put_in(a.path(), "owl field notes", "notes");
+    let theirs = put_in(a.path(), "team standup", "team");
+    // No shares: the file is still version 1, so older importers keep working with it.
+    assert_eq!(
+        export(a.path()).lines().next().unwrap(),
+        "{\"sageant_export\":1}"
+    );
+    assert!(
+        run(a.path(), &["share", &mine, "team", "--pin", "1"])
+            .status
+            .success()
+    );
+    let dump = export(a.path());
+    assert_eq!(
+        dump.lines().next().unwrap(),
+        "{\"sageant_export\":2}",
+        "{dump}"
+    );
+    let share_lines: Vec<_> = dump
+        .lines()
+        .filter(|l| l.contains("\"type\":\"share\""))
+        .collect();
+    assert_eq!(share_lines.len(), 1, "{dump}");
+    assert!(
+        share_lines[0].contains("\"collection\":\"team\"") && share_lines[0].contains("\"pin\":1")
+    );
+    let file = a.path().join("dump.jsonl");
+    std::fs::write(&file, &dump).unwrap();
+    let imp = run(b.path(), &["import", file.to_str().unwrap()]);
+    assert!(imp.status.success(), "{}", err(&imp));
+    assert!(err(&imp).contains("1 shares"), "{}", err(&imp));
+    let team = out(&run(b.path(), &["list", "--collection", "team"]));
+    assert!(
+        team.contains(&theirs) && team.contains(&mine) && team.contains("[shared from notes]"),
+        "{team}"
+    );
+    // Importing again is idempotent: the share is skipped, not duplicated.
+    let again = run(b.path(), &["import", file.to_str().unwrap()]);
+    assert!(
+        again.status.success() && err(&again).contains("0 shares"),
+        "{}",
+        err(&again)
+    );
+    // Two chunk versions and the one share were already there: exactly three skipped.
+    assert!(err(&again).contains("skipped 3 "), "{}", err(&again));
+    assert_eq!(
+        out(&run(b.path(), &["list", "--collection", "team"]))
+            .lines()
+            .count(),
+        2
+    );
+}
+
+#[test]
+fn an_export_from_a_newer_sageant_and_a_share_in_a_version_1_file_are_refused_whole() {
+    let home = tempfile::tempdir().unwrap();
+    let file = home.path().join("f.jsonl");
+    std::fs::write(&file, "{\"sageant_export\":3}\n").unwrap();
+    let o = run(home.path(), &["import", file.to_str().unwrap()]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(err(&o).contains("newer"), "{}", err(&o));
+    let id = sageant::sha256_hex(b"x");
+    std::fs::write(
+        &file,
+        format!("{{\"sageant_export\":1}}\n{{\"type\":\"share\",\"collection\":\"team\",\"chunk\":\"{id}\",\"pin\":null,\"created_at\":1}}\n"),
+    )
+    .unwrap();
+    let o = run(home.path(), &["import", file.to_str().unwrap()]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(
+        err(&o).contains("line 2") && err(&o).contains("version 2"),
+        "{}",
+        err(&o)
+    );
+}

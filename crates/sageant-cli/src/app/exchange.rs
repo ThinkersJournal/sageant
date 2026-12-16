@@ -5,7 +5,10 @@
 //!
 //! Format: the first line is `{"sageant_export":1}`; then one JSON object per line, either
 //! `{"type":"chunk","id","version","collection","kind","content","origin","source","status","created_at"}` (one per
-//! version, oldest first) or `{"type":"link","from","from_version","kind","to","created_at"}`.
+//! version, oldest first) or `{"type":"link","from","from_version","kind","to","created_at"}`. A store that holds
+//! shares (X5) writes `{"sageant_export":2}` instead and adds `{"type":"share","collection","chunk","pin","created_at"}`
+//! lines (`pin` is a number or null); an importer that only knows version 1 refuses such a file whole, since it cannot
+//! represent the shares. Version 1 files are still written whenever there is no share, and still read.
 //! Provenance (origin, source, time) is carried as written, because it is your own data being restored.
 
 use std::collections::BTreeMap;
@@ -20,6 +23,9 @@ use serde_json::{Value, json};
 use super::{App, Failure, fail};
 
 const HEADER: &str = "{\"sageant_export\":1}";
+const HEADER_V2: &str = "{\"sageant_export\":2}";
+/// The newest export version this build reads.
+const NEWEST: u64 = 2;
 
 fn origin_from(name: &str) -> Option<Origin> {
     Some(match name {
@@ -55,6 +61,14 @@ pub fn export(app: &App) -> Result<Vec<String>, Failure> {
             .to_string(),
         );
     }
+    let mut collections: Vec<String> = Vec::new();
+    for r in &refs {
+        let c = app.store.get_version(&r.id, r.version)?;
+        if !collections.iter().any(|x| x == c.collection()) {
+            collections.push(c.collection().to_owned());
+        }
+    }
+    collections.sort();
     for id in &ids {
         for l in app.store.links_from(id)? {
             lines.push(
@@ -65,6 +79,22 @@ pub fn export(app: &App) -> Result<Vec<String>, Failure> {
                 .to_string(),
             );
         }
+    }
+    let mut shared = false;
+    for collection in &collections {
+        for s in app.store.shares_in(collection)? {
+            shared = true;
+            lines.push(
+                json!({
+                    "type": "share", "collection": s.collection(), "chunk": s.chunk().as_str(),
+                    "pin": s.pin(), "created_at": s.at().0,
+                })
+                .to_string(),
+            );
+        }
+    }
+    if shared {
+        lines[0] = HEADER_V2.to_owned();
     }
     Ok(lines)
 }
@@ -79,6 +109,13 @@ struct ChunkLine {
     origin: Origin,
     source: String,
     archived: bool,
+    at: Timestamp,
+}
+
+struct ShareLine {
+    collection: String,
+    chunk: ChunkId,
+    pin: Option<u32>,
     at: Timestamp,
 }
 
@@ -108,18 +145,37 @@ fn id_of(v: &Value, key: &str, n: usize) -> Result<ChunkId, Failure> {
 }
 
 /// Read the whole file before changing anything: a bad file imports nothing.
-fn parse(input: &str) -> Result<(Vec<ChunkLine>, Vec<LinkLine>), Failure> {
+/// What a whole export file holds.
+struct Parsed {
+    chunks: Vec<ChunkLine>,
+    links: Vec<LinkLine>,
+    shares: Vec<ShareLine>,
+}
+
+fn parse(input: &str) -> Result<Parsed, Failure> {
     let mut lines = input.lines().enumerate().map(|(i, l)| (i + 1, l.trim()));
-    match lines.next() {
-        Some((_, first))
-            if serde_json::from_str::<Value>(first).is_ok_and(|v| v["sageant_export"] == 1) => {}
-        _ => {
+    let version = match lines.next() {
+        Some((_, first)) => serde_json::from_str::<Value>(first)
+            .ok()
+            .and_then(|v| v["sageant_export"].as_u64())
+            .filter(|v| *v >= 1),
+        None => None,
+    };
+    match version {
+        Some(v) if v > NEWEST => {
+            return Err(fail(format!(
+                "this export is version {v}, made by a newer sageant than this one reads (up to {NEWEST}); upgrade sageant to import it"
+            )));
+        }
+        Some(_) => {}
+        None => {
             return Err(fail(
                 "this is not a sageant export (the first line must be {\"sageant_export\":1}); make one with `sageant export`",
             ));
         }
     }
-    let (mut chunks, mut links) = (Vec::new(), Vec::new());
+    let version = version.unwrap_or(1);
+    let (mut chunks, mut links, mut shares) = (Vec::new(), Vec::new(), Vec::new());
     for (n, line) in lines {
         if line.is_empty() {
             continue;
@@ -170,14 +226,38 @@ fn parse(input: &str) -> Result<(Vec<ChunkLine>, Vec<LinkLine>), Failure> {
                     at: Timestamp(number(&v, "created_at", n)?),
                 });
             }
+            Some("share") => {
+                if version < 2 {
+                    return Err(fail(format!(
+                        "line {n}: a share needs an export of version 2 or newer (this file says version {version})"
+                    )));
+                }
+                let pin =
+                    match &v["pin"] {
+                        Value::Null => None,
+                        p => Some(p.as_u64().and_then(|p| u32::try_from(p).ok()).ok_or_else(
+                            || fail(format!("line {n}: \"pin\" must be a number or null")),
+                        )?),
+                    };
+                shares.push(ShareLine {
+                    collection: text(&v, "collection", n)?,
+                    chunk: id_of(&v, "chunk", n)?,
+                    pin,
+                    at: Timestamp(number(&v, "created_at", n)?),
+                });
+            }
             _ => {
                 return Err(fail(format!(
-                    "line {n}: \"type\" must be \"chunk\" or \"link\""
+                    "line {n}: \"type\" must be \"chunk\", \"link\" or \"share\""
                 )));
             }
         }
     }
-    Ok((chunks, links))
+    Ok(Parsed {
+        chunks,
+        links,
+        shares,
+    })
 }
 
 /// What an import did.
@@ -186,14 +266,24 @@ pub struct Summary {
     pub chunks: usize,
     pub versions: usize,
     pub links: usize,
+    pub shares: usize,
+    /// Share lines the file held, whether or not they were applied.
+    pub share_lines: usize,
     pub skipped: usize,
 }
 
 pub fn import(app: &mut App, input: &str) -> Result<Summary, Failure> {
-    let (mut chunks, links) = parse(input)?;
+    let Parsed {
+        mut chunks,
+        links,
+        shares,
+    } = parse(input)?;
     chunks.sort_by(|a, b| (&a.id, a.version, a.line).cmp(&(&b.id, b.version, b.line)));
     let actor = app.actor.clone();
-    let mut done = Summary::default();
+    let mut done = Summary {
+        share_lines: shares.len(),
+        ..Summary::default()
+    };
     let mut archived: BTreeMap<ChunkId, bool> = BTreeMap::new();
     for c in &chunks {
         archived.insert(c.id.clone(), c.archived);
@@ -245,6 +335,19 @@ pub fn import(app: &mut App, input: &str) -> Result<Summary, Failure> {
             Err(Error::DuplicateLink | Error::NotFound | Error::Forgotten | Error::LinkCycle) => {
                 done.skipped += 1
             }
+            Err(e) => return Err(Failure::from(e)),
+        }
+    }
+    for s in &shares {
+        match app.store.share(&s.collection, &s.chunk, s.pin, s.at) {
+            Ok(()) => done.shares += 1,
+            // Already shared, the collection or chunk is not here, or the pin is for a version this store lacks.
+            Err(
+                Error::DuplicateLink
+                | Error::NotFound
+                | Error::Forgotten
+                | Error::Invalid("share home" | "share pin"),
+            ) => done.skipped += 1,
             Err(e) => return Err(Failure::from(e)),
         }
     }
