@@ -56,3 +56,14 @@ fn the_card_text_fits_the_hub_rules() {
         assert!(field(&card, url).starts_with("\"https://"), "{url}");
     }
 }
+
+#[test]
+fn the_example_the_card_shows_runs_and_its_assertions_hold() {
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_owned());
+    let status = std::process::Command::new(cargo)
+        .args(["run", "--quiet", "--example", "hello"])
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .status()
+        .unwrap();
+    assert!(status.success());
+}
