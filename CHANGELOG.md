@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `sageant-trust`: the README is rewritten before the crate's first publish. It no longer says the crate derives no levels (it has since 0.4.7: `derive_level`, `Policy`, `Level`), adds the dependency snippet (`sageant`, `sageant-trust` and, for `derive_level`, `epistemologicant-record`), says who "the owner" is, and gives one example for each of the four refusals and for the level. The README's examples are now compiled and run as doctests (`#[cfg(doctest)] include_str!`), so they cannot go stale. Docs and tests only; no API change.
+
 ## 0.4.15
 
 - X4: `sageant export` and `import` carry links to chunks in other graphs, with their stubs. Such a link is a `{"type":"remote_link","from","from_version","kind","to","stub","created_at"}` line (`to` is the address text, `stub` null or `{"label","snippet"}`), and a store holding any writes export version 2 (a store with neither remote links nor shares still writes version 1). `import` checks every line before changing anything (a bad address, a `part-of` or `derived-from` kind, an empty stub label, or a remote link in a version 1 file refuses the whole file, naming the line); a link whose source is not in the store, that already exists, whose address is this store's own, or whose stub trips this store's secret screen is skipped and counted. A remote link is restored on its source chunk's current version. A build that only knows version 1, or knows 2 but not this line type, refuses the file whole. The import summary names remote links when the file had version 2 lines. Additive.
