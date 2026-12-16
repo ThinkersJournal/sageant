@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.18
 
 - `MemoryStore` now has the remote-link methods `PersistStore` has: `graph_id`, `link_remote`, `unlink_remote`, `remote_links_from` and `remote_links_to`, with the same rules, errors and audit reasons (`remote <kind>`), and forget and purge remove a chunk's remote links and stubs. Additive; a `MemoryStore` gets a graph id of its own when first asked, different for every store, so ids do not survive a restart. The same tests pass on both stores.
 
