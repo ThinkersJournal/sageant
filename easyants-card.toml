@@ -1,5 +1,5 @@
-name = "Sageant"
-sentence = "A durable knowledge store for people and AI agents: keeps every version and where it came from, and can forget or purge on request."
+name = "SageAnt"
+sentence = "A durable knowledge store for people and AI agents, as a library and a `sageant` command: keeps every version and where it came from, and can forget on request."
 status = "ready"
 install_url = "https://crates.io/crates/sageant"
 install_snippet = "cargo add sageant"

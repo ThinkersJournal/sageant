@@ -49,7 +49,7 @@ fn the_card_names_an_example_that_exists_and_shows_at_most_ten_lines() {
 #[test]
 fn the_card_text_fits_the_hub_rules() {
     let card = card();
-    assert_eq!(field(&card, "name"), "\"Sageant\"");
+    assert_eq!(field(&card, "name"), "\"SageAnt\"");
     assert!(field(&card, "sentence").trim_matches('"').chars().count() <= 160);
     assert_eq!(field(&card, "status"), "\"ready\"");
     for url in ["install_url", "docs"] {
