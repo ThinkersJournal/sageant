@@ -4,8 +4,8 @@
 
 use persistant::registry::Endpoint;
 use sageant::{
-    Action, ChunkId, Error, Filter, LinkKind, LinkTarget, MemoryStore, NewChunk, Origin,
-    PersonAuthority, Status, Timestamp, Writer,
+    Action, ChunkId, Error, Filter, LinkKind, MemoryStore, NewChunk, Origin, PersonAuthority,
+    Status, Timestamp, Writer,
 };
 use sageant_persistant::PersistStore;
 
@@ -228,13 +228,11 @@ fn forget_agrees_with_the_memory_store_and_removes_everything() {
     assert!(p.needs_review(b).unwrap());
     assert!(!p.needs_review(c).unwrap());
     assert_eq!(p.needs_review(a), Err(Error::Forgotten));
-    let from_b = p.links_from(b).unwrap();
-    assert_eq!(from_b.len(), 1);
-    assert_eq!(p.link_target(&from_b[0]).unwrap(), LinkTarget::Removed);
-    assert_eq!(
-        p.link_target(&from_b[0]).unwrap(),
-        m.link_target(&from_b[0])
+    assert!(
+        p.links_from(b).unwrap().is_empty(),
+        "the link b made to the forgotten chunk went with it"
     );
+    assert!(m.links_from(b).unwrap().is_empty());
     assert_eq!(p.confidence(b).unwrap(), m.confidence(b).unwrap());
     assert_eq!(
         p.links_to(c).unwrap().len(),
@@ -344,5 +342,44 @@ fn concurrent_writers_never_lose_or_duplicate_an_audit_entry() {
         ids.len(),
         20,
         "one entry per chunk, none lost, none doubled"
+    );
+}
+
+#[test]
+fn forgetting_deletes_the_links_made_to_the_chunk_from_every_key_of_the_store() {
+    let dir = tempfile::tempdir().unwrap();
+    let (p, mut m, ids) = pair(dir.path(), 4);
+    let (a, b, c, d) = (&ids[0], &ids[1], &ids[2], &ids[3]);
+    for (from, kind, to) in [
+        (b, LinkKind::Cites, a),
+        (c, LinkKind::DerivedFrom, a),
+        (b, LinkKind::Related, d),
+        (d, LinkKind::Cites, c),
+    ] {
+        p.link(from, kind, to, Timestamp(2)).unwrap();
+        m.link(from, kind, to, Timestamp(2)).unwrap();
+    }
+    assert_eq!(
+        p.forget(a, "me", "gone", None, Timestamp(3)),
+        m.forget(a, "me", "gone", None, Timestamp(3))
+    );
+    let raw = p.dump_all_for_test().unwrap();
+    let hit = |k: &str| k.contains(a.as_str());
+    let leftovers: Vec<&str> = raw
+        .iter()
+        .map(|(k, _)| k.as_str())
+        .filter(|k| (k.starts_with("l/") || k.starts_with("r/")) && hit(k))
+        .collect();
+    assert!(leftovers.is_empty(), "{leftovers:?}");
+    assert!(p.links_from(b).unwrap().iter().all(|l| l.to() != a));
+    assert_eq!(p.links_from(b).unwrap().len(), 1, "b keeps its link to d");
+    assert_eq!(p.links_to(c).unwrap().len(), 1, "d keeps its link to c");
+    assert_eq!(
+        p.links_from(b).unwrap().len(),
+        m.links_from(b).unwrap().len()
+    );
+    assert!(
+        p.needs_review(c).unwrap(),
+        "the derived chunk is still flagged"
     );
 }

@@ -1637,6 +1637,8 @@ impl PersistStore {
                 chunk,
             )));
         }
+        // Links other chunks made to it: a derived chunk is flagged for review first, then every such link goes, so a
+        // removed chunk keeps no relations.
         for link in self.scan_links(&format!("r/{}/", id.as_str()))? {
             if link.kind() == LinkKind::DerivedFrom {
                 ops.push(BatchOp::Put {
@@ -1645,6 +1647,12 @@ impl PersistStore {
                     ttl: NO_TTL,
                 });
             }
+            ops.push(BatchOp::Delete {
+                key: link_key(link.from(), link.kind(), link.to()),
+            });
+            ops.push(BatchOp::Delete {
+                key: reverse_key(link.from(), link.kind(), link.to()),
+            });
         }
         for key in self.scan_keys(&format!("w/{}/", id.as_str()))? {
             ops.push(self.content_delete(key));

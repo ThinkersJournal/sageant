@@ -261,9 +261,19 @@ impl MemoryStore {
         self.remote_links.remove(id);
         self.pins.remove(id);
         self.flag_derived_from(id);
+        self.remove_inbound_links(id);
         self.tombstones.insert(id.clone(), tombstone);
         self.record(at, Action::Forget, Some(id), actor, reason);
         Ok(Removed::Unretrievable)
+    }
+
+    /// Delete every link other chunks made to `id`: a removed chunk keeps no relations. Run after
+    /// [`flag_derived_from`](Self::flag_derived_from), which reads those links.
+    fn remove_inbound_links(&mut self, id: &ChunkId) {
+        for list in self.links.values_mut() {
+            list.retain(|l| &l.to != id);
+        }
+        self.links.retain(|_, list| !list.is_empty());
     }
 
     fn flag_derived_from(&mut self, id: &ChunkId) {
@@ -298,6 +308,7 @@ impl MemoryStore {
         self.remote_links.remove(id);
         self.pins.remove(id);
         self.flag_derived_from(id);
+        self.remove_inbound_links(id);
         self.tombstones.remove(id);
         self.record(at, Action::Purge, Some(id), authority.how(), "");
         Ok(())
