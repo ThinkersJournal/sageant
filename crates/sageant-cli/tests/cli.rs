@@ -1628,3 +1628,25 @@ fn an_export_from_a_newer_sageant_and_a_share_in_a_version_1_file_are_refused_wh
         err(&o)
     );
 }
+
+#[test]
+fn an_archived_chunk_shared_into_a_collection_is_listed_there_only_with_all() {
+    let home = tempfile::tempdir().unwrap();
+    let mine = put_in(home.path(), "an archived owl note", "notes");
+    put_in(home.path(), "team note", "team");
+    assert!(run(home.path(), &["share", &mine, "team"]).status.success());
+    assert!(run(home.path(), &["archive", &mine]).status.success());
+    let plain = out(&run(home.path(), &["list", "--collection", "team"]));
+    assert!(
+        !plain.contains(&mine),
+        "an archived shared chunk is hidden by default: {plain}"
+    );
+    let all = out(&run(
+        home.path(),
+        &["list", "--collection", "team", "--all"],
+    ));
+    assert!(
+        all.contains(&mine) && all.contains("[shared from notes]"),
+        "{all}"
+    );
+}

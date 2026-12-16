@@ -159,6 +159,28 @@ fn recording_files_a_snapshot_per_version_and_replaces_one_in_the_same_slot() {
 }
 
 #[test]
+fn purging_a_live_chunk_removes_its_snapshots_and_leaves_another_chunks() {
+    let mut s = MemoryStore::new();
+    let (a, b) = (put(&mut s, "a"), put(&mut s, "b"));
+    s.record_trust(&snap(&a, 1, "unproven")).unwrap();
+    s.record_trust(&snap(&b, 1, "corroborated")).unwrap();
+    assert_eq!(
+        s.dump_all_text().matches("independent supporter").count(),
+        2,
+        "positive control"
+    );
+    // No forget first: purge itself must clean up, and only for the chunk purged.
+    let who = sageant::PersonAuthority::from_person_action("typed");
+    s.purge(&a, &who, Timestamp(9)).unwrap();
+    assert_eq!(
+        s.dump_all_text().matches("independent supporter").count(),
+        1
+    );
+    assert_eq!(s.trust_snapshots(&b).unwrap().len(), 1);
+    assert!(matches!(s.trust_snapshots(&a), Err(Error::NotFound)));
+}
+
+#[test]
 fn forget_and_purge_remove_a_chunks_snapshots_and_leave_another_chunks() {
     let mut s = MemoryStore::new();
     let (a, b) = (put(&mut s, "a"), put(&mut s, "b"));
