@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.14
 
 - X5: `sageant export` and `import` carry shares. A store with at least one share writes `{"sageant_export":2}` and `{"type":"share","collection","chunk","pin","created_at"}` lines; a store without shares still writes version 1, byte for byte as before. `import` reads versions 1 and 2, refuses a newer version ("made by a newer sageant") and a share line in a version 1 file, whole, naming the line, and a build that only knows version 1 refuses a version 2 file, since it cannot represent the shares. Importing is idempotent (an existing share is skipped). The import summary adds `, N shares` only when the file had share lines. Remote links (X4) are still not exported.
 
