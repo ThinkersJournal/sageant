@@ -34,7 +34,7 @@ use persistant::registry::Endpoint;
 use sageant::{
     Action, Actor, Address, AuditEvent, Chunk, ChunkId, ChunkRef, Confidence, Error, Filter,
     GraphId, Link, LinkKind, LinkTarget, MAX_REMOTE_LINKS, NewChunk, Origin, PersonAuthority,
-    RemoteLink, Removed, SecretOverride, SecretScreen, Status, Stub, Timestamp, Tombstone,
+    RemoteLink, Removed, SecretOverride, SecretScreen, Share, Status, Stub, Timestamp, Tombstone,
     TrustSnapshot, TrustStore, WORTH_MODEL, Worth, WorthSnapshot, WorthStore, Writer, closes_cycle,
     derive_confidence,
 };
@@ -78,6 +78,16 @@ fn worth_key(id: &ChunkId, version: u32, model_id: &str) -> String {
 /// A trust snapshot: `q/<id>/<version, 10 digits>/<model id>`.
 fn trust_key(id: &ChunkId, version: u32, model_id: &str) -> String {
     format!("q/{}/{version:010}/{model_id}", id.as_str())
+}
+
+/// A share: `s/<collection>/<chunk id>`, with the reverse `z/<chunk id>/<collection>` for one-scan removal. A collection
+/// name may hold a `/`, so a prefix scan of one collection is checked against the record's own collection.
+fn share_key(collection: &str, chunk: &ChunkId) -> String {
+    format!("s/{collection}/{}", chunk.as_str())
+}
+
+fn share_reverse_key(chunk: &ChunkId, collection: &str) -> String {
+    format!("z/{}/{collection}", chunk.as_str())
 }
 
 fn audit_key(seq: u64) -> String {
@@ -1597,6 +1607,12 @@ impl PersistStore {
         for key in self.scan_keys(&format!("q/{}/", id.as_str()))? {
             ops.push(self.content_delete(key));
         }
+        let reverse_prefix = format!("z/{}/", id.as_str());
+        for key in self.scan_keys(&reverse_prefix)? {
+            let collection = key[reverse_prefix.len()..].to_owned();
+            ops.push(self.content_delete(share_key(&collection, id)));
+            ops.push(self.content_delete(key));
+        }
         Ok(ops)
     }
 
@@ -1978,6 +1994,181 @@ impl PersistStore {
                 None => return Ok(out),
             }
         }
+    }
+
+    /// List `chunk` in `collection` too, without copying it: a membership, optionally pinned to one version. The chunk
+    /// stays in its home collection. **Sharing is membership, not visibility.** The first share raises the store-format
+    /// marker to [`STORE_FORMAT`]. Audited as `share` with the collection, never content.
+    ///
+    /// # Errors
+    /// `NotFound` for an unknown chunk or a collection nothing is homed in (a share never creates one), `Forgotten`,
+    /// `Invalid("share home")`, `Invalid("share pin")` for 0 or a version not reached, `DuplicateLink`,
+    /// `Conflict` if the chunk got a new version meanwhile, `StoreFormat`, `Corrupt` or `Backend`.
+    pub fn share(
+        &self,
+        collection: &str,
+        chunk: &ChunkId,
+        pin: Option<u32>,
+        at: Timestamp,
+    ) -> Result<(), Error> {
+        self.share_inner(collection, chunk, pin, at, None)
+    }
+
+    /// [`share`](Self::share), running `hook` once after the reads and before the commit. Test only.
+    #[doc(hidden)]
+    pub fn share_with_hook_for_test(
+        &self,
+        collection: &str,
+        chunk: &ChunkId,
+        pin: Option<u32>,
+        at: Timestamp,
+        hook: &dyn Fn(),
+    ) -> Result<(), Error> {
+        self.share_inner(collection, chunk, pin, at, Some(hook))
+    }
+
+    fn share_inner(
+        &self,
+        collection: &str,
+        chunk: &ChunkId,
+        pin: Option<u32>,
+        at: Timestamp,
+        hook: Option<&dyn Fn()>,
+    ) -> Result<(), Error> {
+        let current = self.get(chunk)?;
+        let head = current.version();
+        if current.collection() == collection {
+            return Err(Error::Invalid("share home"));
+        }
+        if self
+            .list(
+                &Filter::new()
+                    .collection(collection)
+                    .include_archived()
+                    .limit(1),
+            )?
+            .is_empty()
+        {
+            return Err(Error::NotFound);
+        }
+        if pin.is_some_and(|v| v == 0 || v > head) {
+            return Err(Error::Invalid("share pin"));
+        }
+        let forward = share_key(collection, chunk);
+        if self.read(&forward)?.is_some() {
+            return Err(Error::DuplicateLink);
+        }
+        self.raise_format(STORE_FORMAT)?;
+        if let Some(hook) = hook {
+            hook();
+        }
+        let record = Share::new(collection, chunk, pin, at);
+        let event = AuditEvent::new(
+            at,
+            Action::Share,
+            Some(chunk.clone()),
+            &self.who(""),
+            collection,
+        );
+        let ops = [
+            BatchOp::Require {
+                key: forward.clone(),
+                expected: None,
+            },
+            BatchOp::Require {
+                key: head_key(chunk),
+                expected: Some(head.to_string().into_bytes()),
+            },
+            BatchOp::Put {
+                key: forward.clone(),
+                value: record.encode(),
+                ttl: NO_TTL,
+            },
+            BatchOp::Put {
+                key: share_reverse_key(chunk, collection),
+                value: record.encode(),
+                ttl: NO_TTL,
+            },
+        ];
+        if self.apply(&ops, &[event])? {
+            return Ok(());
+        }
+        if self.read(&forward)?.is_some() {
+            return Err(Error::DuplicateLink);
+        }
+        // The chunk moved or was forgotten: say which.
+        let found = self.head(chunk)?.ok_or_else(|| self.missing(chunk))?;
+        Err(Error::Conflict {
+            expected: head,
+            found,
+        })
+    }
+
+    /// Remove `chunk`'s listing in `collection`; the chunk and its other shares are untouched. Audited.
+    ///
+    /// # Errors
+    /// `NotFound` if it is not listed there; `Corrupt` or `Backend`.
+    pub fn unshare(&self, collection: &str, chunk: &ChunkId, at: Timestamp) -> Result<(), Error> {
+        let forward = share_key(collection, chunk);
+        let Some(seen) = self.read(&forward)? else {
+            return Err(Error::NotFound);
+        };
+        let event = AuditEvent::new(
+            at,
+            Action::Unshare,
+            Some(chunk.clone()),
+            &self.who(""),
+            collection,
+        );
+        let ops = [
+            BatchOp::Require {
+                key: forward.clone(),
+                expected: Some(seen),
+            },
+            BatchOp::Delete { key: forward },
+            BatchOp::Delete {
+                key: share_reverse_key(chunk, collection),
+            },
+        ];
+        if self.apply(&ops, &[event])? {
+            return Ok(());
+        }
+        Err(Error::NotFound)
+    }
+
+    /// The chunks shared into `collection`, ordered by chunk id.
+    ///
+    /// # Errors
+    /// `Corrupt` for a record that is not what it should be; `Backend`.
+    pub fn shares_in(&self, collection: &str) -> Result<Vec<Share>, Error> {
+        let mut out = Vec::new();
+        for bytes in self.scan(&format!("s/{collection}/"))? {
+            let share = Share::decode(&bytes)?;
+            // A longer collection name that starts with this one (`team/sub`) shares the prefix: keep only our own.
+            if share.collection() == collection {
+                out.push(share);
+            }
+        }
+        out.sort_by(|a, b| a.chunk().cmp(b.chunk()));
+        Ok(out)
+    }
+
+    /// The collections `chunk` is shared into, ordered by name.
+    ///
+    /// # Errors
+    /// `NotFound` or `Forgotten`; `Corrupt` for a record not filed where it says; `Backend`.
+    pub fn shares_of(&self, chunk: &ChunkId) -> Result<Vec<Share>, Error> {
+        self.head(chunk)?.ok_or_else(|| self.missing(chunk))?;
+        let mut out = Vec::new();
+        for bytes in self.scan(&format!("z/{}/", chunk.as_str()))? {
+            let share = Share::decode(&bytes)?;
+            if share.chunk() != chunk {
+                return Err(Error::Corrupt("key does not match record"));
+            }
+            out.push(share);
+        }
+        out.sort_by(|a, b| a.collection().cmp(b.collection()));
+        Ok(out)
     }
 
     /// The tombstone of a forgotten lineage, if it is currently forgotten.

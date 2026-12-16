@@ -17,6 +17,17 @@ pub struct Share {
 }
 
 impl Share {
+    /// A share of `chunk` into `collection`, optionally pinned to one version, made at `at`. Building one stores
+    /// nothing; a store checks and files it.
+    #[must_use]
+    pub fn new(collection: &str, chunk: &ChunkId, pin: Option<u32>, at: Timestamp) -> Self {
+        Self {
+            collection: collection.to_owned(),
+            chunk: chunk.clone(),
+            pin,
+            at,
+        }
+    }
     /// The collection it is listed in.
     #[must_use]
     pub fn collection(&self) -> &str {
