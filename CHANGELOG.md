@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.19 - 2026-12-16
 
 - Docs and tests only, no behaviour change: the READMEs now list every command (`trust`, `share`, `unshare`, `pin`, `unpin`, `budget`, `maintain`), say that link kinds are case-sensitive, that `link` and `archive` print nothing on success, that a bare `serve` exits with "connection closed: initialize request", and that building takes several minutes. They also state what `forget` does with links other chunks made to the forgotten chunk today: they stay, an export keeps them naming its id, and an import skips them. A test pins that.
 
