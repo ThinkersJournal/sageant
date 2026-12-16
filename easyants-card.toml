@@ -1,0 +1,8 @@
+name = "Sageant"
+sentence = "A durable knowledge store for people and AI agents: keeps every version and where it came from, and can forget or purge on request."
+status = "ready"
+install_url = "https://crates.io/crates/sageant"
+install_snippet = "cargo add sageant"
+docs = "https://github.com/ThinkersJournal/sageant"
+example_path = "examples/hello.rs"
+example_lines = [2, 9]
