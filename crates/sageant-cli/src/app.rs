@@ -477,8 +477,8 @@ pub fn run(home: Option<PathBuf>, command: Command) -> Result<(), Failure> {
                 s.versions,
                 s.links,
                 // Only a file that had shares says so, so the line is unchanged for every older file.
-                if s.shares + s.share_lines > 0 {
-                    format!(", {} shares", s.shares)
+                if s.v2_lines > 0 {
+                    format!(", {} shares, {} remote links", s.shares, s.remote_links)
                 } else {
                     String::new()
                 },

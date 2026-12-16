@@ -7,15 +7,20 @@
 //! `{"type":"chunk","id","version","collection","kind","content","origin","source","status","created_at"}` (one per
 //! version, oldest first) or `{"type":"link","from","from_version","kind","to","created_at"}`. A store that holds
 //! shares (X5) writes `{"sageant_export":2}` instead and adds `{"type":"share","collection","chunk","pin","created_at"}`
-//! lines (`pin` is a number or null); an importer that only knows version 1 refuses such a file whole, since it cannot
-//! represent the shares. Version 1 files are still written whenever there is no share, and still read.
+//! lines (`pin` is a number or null), and a link to a chunk in another graph (X4) is a
+//! `{"type":"remote_link","from","from_version","kind","to","stub","created_at"}` line (`to` is the address text
+//! `sageant:1:<graph>/<chunk>[@<version>:sha-256:<hash>]`, `stub` is null or `{"label","snippet"}`) and also makes the
+//! file version 2. An importer that only knows version 1 refuses such a file whole, since it cannot represent them.
+//! Version 1 files are still written whenever there is neither, and still read. A remote link is restored on its
+//! source chunk's current version (the version it was made on is in the file but not re-created).
 //! Provenance (origin, source, time) is carried as written, because it is your own data being restored.
 
 use std::collections::BTreeMap;
 use std::io::Write;
 
 use sageant::{
-    Chunk, ChunkId, Error, Filter, LinkKind, NewChunk, Origin, Status, Timestamp, Writer,
+    Address, Chunk, ChunkId, Error, Filter, LinkKind, NewChunk, Origin, RemoteLink, Status, Stub,
+    Timestamp, Writer,
 };
 use sageant_lexical::TextIndex;
 use serde_json::{Value, json};
@@ -93,7 +98,24 @@ pub fn export(app: &App) -> Result<Vec<String>, Failure> {
             );
         }
     }
-    if shared {
+    let mut remote = false;
+    for id in &ids {
+        for l in app.store.remote_links_from(id)? {
+            remote = true;
+            let stub = l
+                .stub()
+                .map(|s| json!({"label": s.label(), "snippet": s.snippet()}));
+            lines.push(
+                json!({
+                    "type": "remote_link", "from": l.from().as_str(), "from_version": l.from_version(),
+                    "kind": l.kind().name(), "to": l.target().to_string(), "stub": stub,
+                    "created_at": l.created_at().0,
+                })
+                .to_string(),
+            );
+        }
+    }
+    if shared || remote {
         lines[0] = HEADER_V2.to_owned();
     }
     Ok(lines)
@@ -116,6 +138,14 @@ struct ShareLine {
     collection: String,
     chunk: ChunkId,
     pin: Option<u32>,
+    at: Timestamp,
+}
+
+struct RemoteLine {
+    from: ChunkId,
+    kind: LinkKind,
+    target: Address,
+    stub: Option<Stub>,
     at: Timestamp,
 }
 
@@ -150,6 +180,7 @@ struct Parsed {
     chunks: Vec<ChunkLine>,
     links: Vec<LinkLine>,
     shares: Vec<ShareLine>,
+    remote_links: Vec<RemoteLine>,
 }
 
 fn parse(input: &str) -> Result<Parsed, Failure> {
@@ -176,6 +207,7 @@ fn parse(input: &str) -> Result<Parsed, Failure> {
     }
     let version = version.unwrap_or(1);
     let (mut chunks, mut links, mut shares) = (Vec::new(), Vec::new(), Vec::new());
+    let mut remote_links = Vec::new();
     for (n, line) in lines {
         if line.is_empty() {
             continue;
@@ -246,9 +278,35 @@ fn parse(input: &str) -> Result<Parsed, Failure> {
                     at: Timestamp(number(&v, "created_at", n)?),
                 });
             }
+            Some("remote_link") => {
+                if version < 2 {
+                    return Err(fail(format!(
+                        "line {n}: a remote link needs an export of version 2 or newer (this file says version {version})"
+                    )));
+                }
+                let kind_name = text(&v, "kind", n)?;
+                let kind = LinkKind::parse(&kind_name)
+                    .map_err(|_| fail(format!("line {n}: unknown link kind {kind_name:?}")))?;
+                RemoteLink::check_kind(kind).map_err(|e| fail(format!("line {n}: {e}")))?;
+                let stub = match &v["stub"] {
+                    Value::Null => None,
+                    s => Some(
+                        Stub::new(&text(s, "label", n)?, &text(s, "snippet", n)?)
+                            .map_err(|e| fail(format!("line {n}: stub: {e}")))?,
+                    ),
+                };
+                remote_links.push(RemoteLine {
+                    from: id_of(&v, "from", n)?,
+                    kind,
+                    target: Address::parse(&text(&v, "to", n)?)
+                        .map_err(|e| fail(format!("line {n}: \"to\" is not an address: {e}")))?,
+                    stub,
+                    at: Timestamp(number(&v, "created_at", n)?),
+                });
+            }
             _ => {
                 return Err(fail(format!(
-                    "line {n}: \"type\" must be \"chunk\", \"link\" or \"share\""
+                    "line {n}: \"type\" must be \"chunk\", \"link\", \"share\" or \"remote_link\""
                 )));
             }
         }
@@ -257,6 +315,7 @@ fn parse(input: &str) -> Result<Parsed, Failure> {
         chunks,
         links,
         shares,
+        remote_links,
     })
 }
 
@@ -267,8 +326,9 @@ pub struct Summary {
     pub versions: usize,
     pub links: usize,
     pub shares: usize,
-    /// Share lines the file held, whether or not they were applied.
-    pub share_lines: usize,
+    pub remote_links: usize,
+    /// Lines of a kind added in export version 2 (shares and remote links) the file held, applied or not.
+    pub v2_lines: usize,
     pub skipped: usize,
 }
 
@@ -277,11 +337,12 @@ pub fn import(app: &mut App, input: &str) -> Result<Summary, Failure> {
         mut chunks,
         links,
         shares,
+        remote_links,
     } = parse(input)?;
     chunks.sort_by(|a, b| (&a.id, a.version, a.line).cmp(&(&b.id, b.version, b.line)));
     let actor = app.actor.clone();
     let mut done = Summary {
-        share_lines: shares.len(),
+        v2_lines: shares.len() + remote_links.len(),
         ..Summary::default()
     };
     let mut archived: BTreeMap<ChunkId, bool> = BTreeMap::new();
@@ -351,6 +412,25 @@ pub fn import(app: &mut App, input: &str) -> Result<Summary, Failure> {
             Err(e) => return Err(Failure::from(e)),
         }
     }
+    for l in &remote_links {
+        match app
+            .store
+            .link_remote(&l.from, l.kind, &l.target, l.stub.clone(), l.at)
+        {
+            Ok(()) => done.remote_links += 1,
+            // Already there, the source is not here, the address is this store's own, the source holds the most
+            // links it may, or the stub trips this store's secret screen: leave it out and count it.
+            Err(
+                Error::DuplicateLink
+                | Error::NotFound
+                | Error::Forgotten
+                | Error::TooLarge { .. }
+                | Error::SecretRefused { .. }
+                | Error::Invalid("local address"),
+            ) => done.skipped += 1,
+            Err(e) => return Err(Failure::from(e)),
+        }
+    }
     Ok(done)
 }
 
@@ -370,4 +450,136 @@ pub fn write_export(
             .map_err(|e| fail(format!("cannot write: {e}")))?,
     }
     Ok(lines.len() - 1)
+}
+
+#[cfg(test)]
+mod tests {
+    //! Remote links (X4) in an export. The CLI has no command that makes one, so these open two stores directly.
+    use super::*;
+    use sageant::{Address, GraphId, LinkKind, Pin, Stub};
+
+    fn target(seed: &[u8], text: &str, pinned: bool) -> Address {
+        let id = sageant::sha256_hex(text.as_bytes());
+        let pin = pinned.then(|| Pin::sha256(2, &sageant::sha256_hex(b"content")).unwrap());
+        Address::new(GraphId::from_seed(seed), ChunkId::parse(&id).unwrap(), pin)
+    }
+
+    fn put(app: &App, text: &str) -> ChunkId {
+        app.store
+            .put(
+                NewChunk::new("notes", "note", text, Origin::User, "cli"),
+                Timestamp(1),
+            )
+            .unwrap()
+            .id
+    }
+
+    fn lines_of(app: &App) -> Vec<String> {
+        export(app).unwrap()
+    }
+
+    #[test]
+    fn remote_links_round_trip_with_their_pin_and_stub_and_say_version_2() {
+        let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let (a, mut b) = (App::open(da.path()).unwrap(), App::open(db.path()).unwrap());
+        let id = put(&a, "owl notes");
+        assert_eq!(
+            lines_of(&a)[0],
+            HEADER,
+            "no remote link, no share: version 1"
+        );
+        let (t1, t2) = (target(b"g1", "one", true), target(b"g2", "two", false));
+        let stub = Stub::new("A remote label", "a remote snippet").unwrap();
+        a.store
+            .link_remote(&id, LinkKind::Cites, &t1, Some(stub), Timestamp(7))
+            .unwrap();
+        a.store
+            .link_remote(&id, LinkKind::Related, &t2, None, Timestamp(8))
+            .unwrap();
+        let lines = lines_of(&a);
+        assert_eq!(lines[0], HEADER_V2);
+        assert_eq!(
+            lines
+                .iter()
+                .filter(|l| l.contains("\"type\":\"remote_link\""))
+                .count(),
+            2
+        );
+        let s = import(&mut b, &(lines.join("\n") + "\n")).unwrap();
+        assert_eq!((s.remote_links, s.v2_lines), (2, 2));
+        let id_b = id.clone();
+        let got = b.store.remote_links_from(&id_b).unwrap();
+        assert_eq!(got.len(), 2);
+        let cites = got.iter().find(|l| l.kind() == LinkKind::Cites).unwrap();
+        assert_eq!(cites.target(), &t1, "address, graph, chunk and pin survive");
+        assert_eq!(cites.stub().unwrap().label(), "A remote label");
+        assert_eq!(cites.stub().unwrap().snippet(), "a remote snippet");
+        assert_eq!(cites.created_at(), Timestamp(7));
+        let related = got.iter().find(|l| l.kind() == LinkKind::Related).unwrap();
+        assert!(related.stub().is_none() && related.target() == &t2);
+        // Idempotent: a second import adds none and counts them skipped.
+        let again = import(&mut b, &(lines.join("\n") + "\n")).unwrap();
+        assert_eq!(again.remote_links, 0);
+        assert!(again.skipped >= 2);
+        assert_eq!(b.store.remote_links_from(&id_b).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn a_bad_remote_link_line_refuses_the_whole_file_and_a_version_1_file_may_not_hold_one() {
+        // Both directories are held for the whole test: a store opened on a directory that has been deleted cannot
+        // be written on Linux or macOS (this test once built `c` on a temporary that was dropped at once).
+        let (da, dc) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let (a, mut c) = (App::open(da.path()).unwrap(), App::open(dc.path()).unwrap());
+        let id = put(&a, "owl notes");
+        a.store
+            .link_remote(
+                &id,
+                LinkKind::Cites,
+                &target(b"g1", "one", false),
+                None,
+                Timestamp(7),
+            )
+            .unwrap();
+        let good = lines_of(&a);
+        let rl = good
+            .iter()
+            .find(|l| l.contains("remote_link"))
+            .unwrap()
+            .clone();
+        let v: Value = serde_json::from_str(&rl).unwrap();
+        let mutate = |key: &str, value: Value| {
+            let mut v = v.clone();
+            v[key] = value;
+            let mut all = good.clone();
+            let at = all.iter().position(|l| l.contains("remote_link")).unwrap();
+            all[at] = v.to_string();
+            all.join("\n") + "\n"
+        };
+        for (key, value, what) in [
+            ("to", json!("not an address"), "address"),
+            ("kind", json!("PartOf"), "kind"),
+            ("stub", json!({"label": "", "snippet": "x"}), "stub"),
+            ("created_at", json!("soon"), "created_at"),
+        ] {
+            let err = import(&mut c, &mutate(key, value)).err().unwrap();
+            assert!(err.message.contains("line"), "{what}: {err:?}");
+        }
+        assert_eq!(
+            c.store.list(&Filter::new()).unwrap().len(),
+            0,
+            "a refused file imports nothing"
+        );
+        let in_v1 = good.join("\n").replacen(HEADER_V2, HEADER, 1) + "\n";
+        let err = import(&mut c, &in_v1).err().unwrap();
+        assert!(err.message.contains("version 2"), "{err:?}");
+        // A link whose source chunk the file does not hold is skipped, not an error.
+        let only_link = format!("{HEADER_V2}\n{rl}\n");
+        let s = import(&mut c, &only_link).unwrap();
+        assert_eq!((s.remote_links, s.skipped), (0, 1));
+        // Refusals leave the store writable and empty: the same store then takes a good file.
+        assert_eq!(c.store.list(&Filter::new()).unwrap().len(), 0);
+        let whole = import(&mut c, &(good.join("\n") + "\n")).unwrap();
+        assert_eq!((whole.chunks, whole.remote_links), (1, 1));
+        assert_eq!(c.store.remote_links_from(&id).unwrap().len(), 1);
+    }
 }

@@ -279,3 +279,7 @@ Windows, `-j 2`, `--no-shuffle`, `--all-features`, `-p sageant-persistant`, func
 ## Run 21: export version 2 and shares (X5)
 
 Windows, `-j 2`, `--no-shuffle`, `--all-features`, `-p sageant-cli`, file `crates/sageant-cli/src/app/exchange.rs` only, **not a full run**. 58 mutants: 53 caught, 3 unviable, 2 missed, both `+=` on the skipped counter for a share that is already there. Killed by asserting the exact skipped count (3: two chunk versions and the share) on re-import. Rerun of that line: 3 mutants, 3 caught. Nothing left uncaught or untried in this file.
+
+## Run 22: remote links in export and import (X4)
+
+Windows, `-j 2`, `--no-shuffle`, `--all-features`, `-p sageant-cli`, file `crates/sageant-cli/src/app/exchange.rs` only, **not a full run**. 69 mutants: 66 caught, 3 unviable, 0 missed. Nothing left uncaught or untried in this file.
