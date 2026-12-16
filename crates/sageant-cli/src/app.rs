@@ -114,6 +114,15 @@ pub enum Command {
         verbose: bool,
     },
     Where,
+    Share {
+        id: String,
+        collection: String,
+        pin: Option<u32>,
+    },
+    Unshare {
+        id: String,
+        collection: String,
+    },
     Unarchive {
         id: String,
         reason: String,
@@ -428,6 +437,20 @@ pub fn run(home: Option<PathBuf>, command: Command) -> Result<(), Failure> {
             }
             Ok(())
         }
+        Command::Share {
+            id,
+            collection,
+            pin,
+        } => {
+            let id = app.resolve(&id)?;
+            app.store.share(&collection, &id, pin, now())?;
+            Ok(())
+        }
+        Command::Unshare { id, collection } => {
+            let id = app.resolve(&id)?;
+            app.store.unshare(&collection, &id, now())?;
+            Ok(())
+        }
         Command::Unarchive { id, reason } => {
             let id = app.resolve(&id)?;
             let actor = app.actor.clone();
@@ -515,6 +538,15 @@ fn get(app: &App, id: &str, version: Option<u32>) -> Result<(), Failure> {
     println!("kind: {}", chunk.kind());
     println!("origin: {:?}", chunk.origin());
     println!("confidence: {confidence:?}");
+    let shared: Vec<String> = app
+        .store
+        .shares_of(&id)?
+        .iter()
+        .map(|s| s.collection().to_owned())
+        .collect();
+    if !shared.is_empty() {
+        println!("shared into: {}", shared.join(", "));
+    }
     if let Some(t) = app
         .store
         .trust_snapshots(&id)?
@@ -554,6 +586,27 @@ fn list(app: &App, collection: Option<&str>, all: bool) -> Result<(), Failure> {
             r.version,
             snippet(chunk.content())
         );
+    }
+    // Chunks listed here by reference: shown at their pin or their newest version, marked with their home.
+    if let Some(c) = collection {
+        for share in app.store.shares_in(c)? {
+            let head = app.store.get(share.chunk())?;
+            let chunk = app
+                .store
+                .get_version(share.chunk(), share.shown_version(head.version()))?;
+            if chunk.status() == Status::Archived && !all {
+                continue;
+            }
+            println!(
+                "{}  {}/{}  v{}  {} [shared from {}]",
+                share.chunk().as_str(),
+                chunk.collection(),
+                chunk.kind(),
+                chunk.version(),
+                snippet(chunk.content()),
+                chunk.collection()
+            );
+        }
     }
     Ok(())
 }

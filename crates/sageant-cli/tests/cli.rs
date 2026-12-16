@@ -1393,3 +1393,92 @@ fn trust_of_an_unknown_chunk_fails_cleanly() {
     assert_eq!(o.status.code(), Some(1));
     assert!(!err(&o).is_empty());
 }
+
+// ---- sharing by reference (X5): membership, not visibility ----
+
+fn put_in(home: &std::path::Path, text: &str, collection: &str) -> String {
+    let o = run(home, &["put", text, "--collection", collection]);
+    assert!(o.status.success(), "{}", err(&o));
+    out(&o).trim().to_owned()
+}
+
+#[test]
+fn share_lists_a_chunk_in_another_collection_without_copying_it() {
+    let home = tempfile::tempdir().unwrap();
+    let mine = put_in(home.path(), "my private-ish note", "notes");
+    put_in(home.path(), "the team's note", "team");
+    let o = run(home.path(), &["share", &mine, "team"]);
+    assert!(o.status.success(), "{}", err(&o));
+    let team = out(&run(home.path(), &["list", "--collection", "team"]));
+    assert_eq!(team.lines().count(), 2, "{team}");
+    let shared: Vec<_> = team.lines().filter(|l| l.contains(&mine)).collect();
+    assert_eq!(shared.len(), 1, "{team}");
+    assert!(shared[0].contains("[shared from notes]"), "{team}");
+    // It is still one chunk: listing everything shows it once, in its home collection.
+    let all = out(&run(home.path(), &["list"]));
+    assert_eq!(
+        all.lines().filter(|l| l.contains(&mine)).count(),
+        1,
+        "{all}"
+    );
+    assert!(!all.contains("[shared"), "{all}");
+    // And `get` says where it is also listed.
+    assert!(out(&run(home.path(), &["get", &mine])).contains("shared into: team"));
+}
+
+#[test]
+fn unshare_and_refusals_and_forget_keep_membership_honest() {
+    let home = tempfile::tempdir().unwrap();
+    let mine = put_in(home.path(), "a note", "notes");
+    put_in(home.path(), "team note", "team");
+    // Refusals: a collection nothing is in, the chunk's own collection, an unknown chunk.
+    for args in [
+        vec!["share", &mine, "nowhere"],
+        vec!["share", &mine, "notes"],
+        vec!["share", "ffffffff", "team"],
+    ] {
+        let o = run(home.path(), &args);
+        assert_eq!(o.status.code(), Some(1), "{args:?}: {}", err(&o));
+        assert!(!err(&o).is_empty());
+    }
+    assert_eq!(
+        out(&run(home.path(), &["list", "--collection", "team"]))
+            .lines()
+            .count(),
+        1
+    );
+    assert!(
+        run(home.path(), &["share", &mine, "team", "--pin", "1"])
+            .status
+            .success()
+    );
+    assert!(
+        !run(home.path(), &["share", &mine, "team"]).status.success(),
+        "twice is refused"
+    );
+    assert!(
+        run(home.path(), &["unshare", &mine, "team"])
+            .status
+            .success()
+    );
+    assert_eq!(
+        out(&run(home.path(), &["list", "--collection", "team"]))
+            .lines()
+            .count(),
+        1
+    );
+    assert!(
+        !run(home.path(), &["unshare", &mine, "team"])
+            .status
+            .success()
+    );
+    // Forgetting the chunk removes its membership.
+    assert!(run(home.path(), &["share", &mine, "team"]).status.success());
+    assert!(run(home.path(), &["forget", &mine]).status.success());
+    assert_eq!(
+        out(&run(home.path(), &["list", "--collection", "team"]))
+            .lines()
+            .count(),
+        1
+    );
+}

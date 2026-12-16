@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- X5, sharing by reference: `MemoryStore` and `PersistStore` gain `share`, `unshare`, `shares_in` and `shares_of`; a share lists a chunk in another collection without copying it (optionally pinned to a version; floating by default), needs the target collection to exist, refuses the chunk's own collection, is audited (`share` and `unshare`, reason = the collection, never content) and is removed by `forget` and `purge`. Stored under `s/<collection>/<chunk>` and `z/<chunk>/<collection>`; the first share raises the store-format marker to 2 (a build older than 0.4.5 does not check it). New `Share` type and `Action::Share`/`Action::Unshare`. CLI: `sageant share <id> <collection> [--pin N]`, `sageant unshare`, `list --collection` marks shared chunks, `get` shows `shared into:`. Sharing is membership, not visibility: reads were already open and still are. Search does not follow shares yet; no MCP change. Additive. Also adds the X5 survey and design note (`docs/SURVEY-SHARING.md`, `docs/DESIGN-SHARING.md`).
+
 ## 0.4.10
 
 - X3 display (CLI): `sageant trust <id>` shows the level a chunk has earned (`low` to `well-corroborated`, or `unrated`), the independent supporter and contradiction counts and the reasons, and anything the mapper refused to count; it reads only. `--save` also stores the result as the chunk's trust snapshot (raising the store format to 2, see 0.4.8), and `get` then shows a `trust:` line for the current version. The owner's own notes (origin `User`) start at the day-one prior (`unproven`); no source has an earned record yet. Additive. The MCP envelope is unchanged.
