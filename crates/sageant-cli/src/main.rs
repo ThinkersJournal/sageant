@@ -63,6 +63,9 @@ enum Command {
         /// Show at most this many.
         #[arg(long, default_value_t = 10)]
         limit: usize,
+        /// Only this collection, including chunks shared into it (marked `[shared from <home>]`).
+        #[arg(long)]
+        collection: Option<String>,
     },
     /// The level a chunk has earned (low, doubtful, unproven, corroborated, well-corroborated, or unrated) and why.
     /// Reads only unless `--save` is given.
@@ -249,7 +252,15 @@ impl From<Command> for app::Command {
             },
             Command::Get { id, version } => Self::Get { id, version },
             Command::List { collection, all } => Self::List { collection, all },
-            Command::Search { query, limit } => Self::Search { query, limit },
+            Command::Search {
+                query,
+                limit,
+                collection,
+            } => Self::Search {
+                query,
+                limit,
+                collection,
+            },
             Command::Trust { id, save } => Self::Trust { id, save },
             Command::History { id, epoch_ms } => Self::History { id, epoch_ms },
             Command::Links { id } => Self::Links { id },
