@@ -32,7 +32,7 @@ Set `SAGEANT_HOME` or pass `--home <DIR>` to keep it somewhere else.
 Other commands: `trust <id>` (the level a chunk has earned and why; `--save` keeps it, `get` then shows it), `history`, `links`, `link <from> <kind> <to>` (the kind is spelled `PartOf`, `DerivedFrom`, `Cites`, `Related`, `CorroboratedBy` or `ContradictedBy`), `archive`, `unarchive`, `forget`, `purge`, `export`, `import`, `reindex`, `info` (which storage backend PersistAnt chose, and why), `serve`.
 
 Back up with `sageant export --out backup.jsonl`; restore (or move to another machine) with `sageant import backup.jsonl`,
-which is safe to repeat. A store with shares (see below) exports them too, as export version 2; an older sageant refuses such a file whole rather than dropping the shares, and a store without shares still writes version 1. Forgotten chunks are not in an export, so importing an older backup brings a chunk you have since forgotten back: forget it again afterwards. `sageant --help` lists
+which is safe to repeat. A store with shares (see below) exports them too, as export version 2; a sageant that only knows version 1 refuses such a file whole, since it cannot represent the shares, and a store without shares still writes version 1. Forgotten chunks are not in an export, so importing an older backup brings a chunk you have since forgotten back: forget it again afterwards. `sageant --help` lists
 them all.
 
 ## Removing things

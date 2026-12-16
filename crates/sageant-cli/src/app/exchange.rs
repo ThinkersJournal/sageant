@@ -7,8 +7,8 @@
 //! `{"type":"chunk","id","version","collection","kind","content","origin","source","status","created_at"}` (one per
 //! version, oldest first) or `{"type":"link","from","from_version","kind","to","created_at"}`. A store that holds
 //! shares (X5) writes `{"sageant_export":2}` instead and adds `{"type":"share","collection","chunk","pin","created_at"}`
-//! lines (`pin` is a number or null); an importer that only knows version 1 refuses such a file whole rather than
-//! dropping the shares. Version 1 files are still written whenever there is no share, and still read.
+//! lines (`pin` is a number or null); an importer that only knows version 1 refuses such a file whole, since it cannot
+//! represent the shares. Version 1 files are still written whenever there is no share, and still read.
 //! Provenance (origin, source, time) is carried as written, because it is your own data being restored.
 
 use std::collections::BTreeMap;
