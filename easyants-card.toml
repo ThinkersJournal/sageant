@@ -5,4 +5,4 @@ install_url = "https://crates.io/crates/sageant"
 install_snippet = "cargo add sageant"
 docs = "https://github.com/ThinkersJournal/sageant"
 example_path = "examples/hello.rs"
-example_lines = [2, 9]
+example_lines = [2, 10]

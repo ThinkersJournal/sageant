@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Adds `easyants-card.toml`, the card the EasyAnts hub reads from this repository, `examples/hello.rs`, the 8-line program the card shows (it stores a note, reads it, forgets it and checks the read is refused), and `tests/easyants_card.rs`, which checks the card against the hub's rules and runs the example. No library or command change.
+- Adds `easyants-card.toml`, the card the EasyAnts hub reads from this repository, `examples/hello.rs`, the 9-line program the card shows (it stores a note, reads it, forgets it and checks the read is refused), and `tests/easyants_card.rs`, which checks the card against the hub's rules and runs the example. No library or command change.
 
 ## 0.4.19 - 2026-12-16
 
