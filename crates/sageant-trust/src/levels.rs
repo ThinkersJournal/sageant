@@ -122,6 +122,27 @@ impl Rating {
     pub fn independent_supporters(&self) -> usize {
         self.supporters
     }
+    /// This rating as a snapshot of `version` of `id`, ready for a [`TrustStore`](sageant::TrustStore).
+    ///
+    /// # Errors
+    /// Whatever [`TrustSnapshot::new`](sageant::TrustSnapshot::new) refuses, such as version 0.
+    pub fn snapshot(
+        &self,
+        id: &sageant::ChunkId,
+        version: u32,
+        computed_at: sageant::Timestamp,
+    ) -> Result<sageant::TrustSnapshot, sageant::Error> {
+        let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+        sageant::TrustSnapshot::new(
+            id,
+            version,
+            self.level.name(),
+            count(self.supporters),
+            count(self.contradictors),
+            &self.reasons,
+            computed_at,
+        )
+    }
     /// How many independent contradictions counted.
     #[must_use]
     pub fn independent_contradictors(&self) -> usize {

@@ -12,6 +12,7 @@ use crate::model::{
 };
 use crate::reader::{Filter, Reader};
 use crate::screen::SecretScreen;
+use crate::trust::{TrustSnapshot, TrustStore};
 use crate::worth::{WORTH_MODEL, Worth, WorthSnapshot, WorthStore};
 use crate::writer::Writer;
 
@@ -28,6 +29,8 @@ pub struct MemoryStore {
     review: BTreeSet<ChunkId>,
     /// Derived worth snapshots by (chunk, version, model); removed with the chunk.
     worth: BTreeMap<(ChunkId, u32, String), WorthSnapshot>,
+    /// Derived trust snapshots by (chunk, version, model); removed with the chunk.
+    trust: BTreeMap<(ChunkId, u32, String), TrustSnapshot>,
     audit: Vec<AuditEvent>,
     /// Set while a `Writer` call runs: names the actor on every entry that call appends.
     acting: Option<String>,
@@ -172,8 +175,14 @@ impl MemoryStore {
     #[must_use]
     pub fn dump_all_text(&self) -> String {
         format!(
-            "{:?}{:?}{:?}{:?}{:?}{:?}",
-            self.lineages, self.links, self.tombstones, self.review, self.worth, self.audit
+            "{:?}{:?}{:?}{:?}{:?}{:?}{:?}",
+            self.lineages,
+            self.links,
+            self.tombstones,
+            self.review,
+            self.worth,
+            self.trust,
+            self.audit
         )
     }
 
@@ -233,6 +242,7 @@ impl MemoryStore {
         self.lineages.remove(id);
         self.links.remove(id);
         self.worth.retain(|(chunk, _, _), _| chunk != id);
+        self.trust.retain(|(chunk, _, _), _| chunk != id);
         self.pins.remove(id);
         self.flag_derived_from(id);
         self.tombstones.insert(id.clone(), tombstone);
@@ -267,6 +277,7 @@ impl MemoryStore {
         self.lineages.remove(id);
         self.links.remove(id);
         self.worth.retain(|(chunk, _, _), _| chunk != id);
+        self.trust.retain(|(chunk, _, _), _| chunk != id);
         self.pins.remove(id);
         self.flag_derived_from(id);
         self.tombstones.remove(id);
@@ -725,6 +736,38 @@ impl WorthStore for MemoryStore {
         self.lineage(id)?;
         Ok(self
             .worth
+            .iter()
+            .filter(|((chunk, _, _), _)| chunk == id)
+            .map(|(_, snapshot)| snapshot.clone())
+            .collect())
+    }
+}
+
+impl TrustStore for MemoryStore {
+    fn record_trust(&mut self, snapshot: &TrustSnapshot) -> Result<(), Error> {
+        let head = self
+            .lineage(snapshot.id())?
+            .last()
+            .ok_or(Error::NotFound)?
+            .version;
+        if snapshot.version() > head {
+            return Err(Error::Invalid("trust version"));
+        }
+        self.trust.insert(
+            (
+                snapshot.id().clone(),
+                snapshot.version(),
+                snapshot.model_id().to_owned(),
+            ),
+            snapshot.clone(),
+        );
+        Ok(())
+    }
+
+    fn trust_snapshots(&self, id: &ChunkId) -> Result<Vec<TrustSnapshot>, Error> {
+        self.lineage(id)?;
+        Ok(self
+            .trust
             .iter()
             .filter(|((chunk, _, _), _)| chunk == id)
             .map(|(_, snapshot)| snapshot.clone())

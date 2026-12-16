@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.9
+
+- X3 stored records: `TrustSnapshot` (a level name, two counts and up to 16 reasons of at most 200 bytes, in sageant's own words, never content) and the `TrustStore` trait (`record_trust`, `trust_snapshots`), implemented by `MemoryStore` and `PersistStore`. Filed per `(chunk, version, model)` under `q/<id>/<version>/<model>` like a worth snapshot; recording one is not audited and changes no chunk; the first one raises the store-format marker to 2 (a build older than this would not know to remove it); `forget` and `purge` remove a chunk's snapshots (overwriting like content). `Rating::snapshot` in `sageant-trust` makes one from a derived level. Derived, so not in `export`: recompute after an `import`. Display is not in this release. Additive.
+
 ## 0.4.8
 
 - X4, third release (the records): `PersistStore::graph_id()` mints this store's graph identity from random bytes on first use and keeps it (`m/graph`; opening and plain writes never mint one). `PersistStore::link_remote` links a chunk to a chunk in another graph (`Address`) with an optional `Stub` (label up to 120 bytes, snippet up to 400, NFC, passed through the secret screen like any write, untrusted text); `remote_links_from` and `remote_links_to` read them. Kinds `cites`, `related`, `corroborated-by` and `contradicted-by` only (`part-of` and `derived-from` are refused: their cycle check cannot see another graph); an address in this graph is refused (use `link`); at most 64 per chunk; one link per (source, kind, target lineage) whatever the pin. Records are `x/<from>/<kind>/<graph>/<chunk>` and `y/<graph>/<chunk>/<kind>/<from>`; `forget` and `purge` remove a chunk's own, overwriting like content. The audit entry says `remote <Kind>` and never holds the stub or the target. New core types `RemoteLink`, `Stub`, `MAX_REMOTE_LINKS`, `LinkKind::allows_remote`.
