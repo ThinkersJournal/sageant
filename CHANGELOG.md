@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.10
+
+- X3 display (CLI): `sageant trust <id>` shows the level a chunk has earned (`low` to `well-corroborated`, or `unrated`), the independent supporter and contradiction counts and the reasons, and anything the mapper refused to count; it reads only. `--save` also stores the result as the chunk's trust snapshot (raising the store format to 2, see 0.4.8), and `get` then shows a `trust:` line for the current version. The owner's own notes (origin `User`) start at the day-one prior (`unproven`); no source has an earned record yet. Additive. The MCP envelope is unchanged.
+
 ## 0.4.9
 
 - X3 stored records: `TrustSnapshot` (a level name, two counts and up to 16 reasons of at most 200 bytes, in sageant's own words, never content) and the `TrustStore` trait (`record_trust`, `trust_snapshots`), implemented by `MemoryStore` and `PersistStore`. Filed per `(chunk, version, model)` under `q/<id>/<version>/<model>` like a worth snapshot; recording one is not audited and changes no chunk; the first one raises the store-format marker to 2 (a build older than this would not know to remove it); `forget` and `purge` remove a chunk's snapshots (overwriting like content). `Rating::snapshot` in `sageant-trust` makes one from a derived level. Derived, so not in `export`: recompute after an `import`. Display is not in this release. Additive.

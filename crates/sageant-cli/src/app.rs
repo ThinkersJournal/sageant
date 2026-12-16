@@ -64,6 +64,10 @@ pub enum Command {
         query: String,
         limit: usize,
     },
+    Trust {
+        id: String,
+        save: bool,
+    },
     History {
         epoch_ms: bool,
         id: String,
@@ -353,6 +357,7 @@ pub fn run(home: Option<PathBuf>, command: Command) -> Result<(), Failure> {
         Command::Get { id, version } => get(&app, &id, version),
         Command::List { collection, all } => list(&app, collection.as_deref(), all),
         Command::Search { query, limit } => search(&mut app, &query, limit),
+        Command::Trust { id, save } => trust(&app, &id, save),
         Command::History { id, epoch_ms } => history(&app, &id, epoch_ms),
         Command::Links { id } => links(&app, &id),
         Command::Link { from, kind, to } => {
@@ -510,6 +515,14 @@ fn get(app: &App, id: &str, version: Option<u32>) -> Result<(), Failure> {
     println!("kind: {}", chunk.kind());
     println!("origin: {:?}", chunk.origin());
     println!("confidence: {confidence:?}");
+    if let Some(t) = app
+        .store
+        .trust_snapshots(&id)?
+        .iter()
+        .find(|t| t.version() == chunk.version())
+    {
+        println!("trust: {} (stored)", t.level());
+    }
     println!("status: {:?}", chunk.status());
     println!("source: {}", chunk.source());
     println!("created: {}", chunk.created_at().0);
@@ -599,6 +612,39 @@ fn utc(ms: u64) -> String {
         rem % 3600 / 60,
         rem % 60
     )
+}
+
+/// Derive and show a claim's level. The owner's own notes (origin `User`) get the day-one prior; nothing else does, and
+/// no source has an earned record yet, so a claim alone is `unrated` until something independent supports it.
+fn trust(app: &App, id: &str, save: bool) -> Result<(), Failure> {
+    let id = app.resolve(id)?;
+    let mapped = sageant_trust::map_claim(&app.store, &id)?;
+    let mut policy = sageant_trust::Policy::proposed();
+    if mapped.source().starts_with("User/") {
+        policy = policy.with_configured(mapped.source());
+    }
+    let record = epistemologicant_record::SourceRecord::new(policy.params());
+    let at = i64::try_from(now().0).unwrap_or(i64::MAX);
+    let rating = sageant_trust::derive_level(&policy, &record, &mapped, at)
+        .map_err(|e| fail(format!("cannot rate this claim: {e}")))?;
+    println!("level: {}", rating.level().name());
+    println!(
+        "independent supporters: {}, independent contradictions: {}",
+        rating.independent_supporters(),
+        rating.independent_contradictors()
+    );
+    for reason in rating.reasons() {
+        println!("- {reason}");
+    }
+    for refusal in mapped.refusals() {
+        println!("- not counted: {}", refusal.reason());
+    }
+    if save {
+        let version = app.store.get(&id)?.version();
+        let snapshot = rating.snapshot(&id, version, now())?;
+        app.store.record_trust(&snapshot)?;
+    }
+    Ok(())
 }
 
 fn history(app: &App, id: &str, epoch_ms: bool) -> Result<(), Failure> {

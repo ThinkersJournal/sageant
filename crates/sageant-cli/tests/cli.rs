@@ -1319,3 +1319,77 @@ fn unpin_lets_maintain_archive_the_chunk_again_and_the_report_names_the_regime()
     let unpinned = out(&run(home.path(), &["maintain", "--dry-run"]));
     assert!(unpinned.contains(&big), "{unpinned}");
 }
+
+// ---- trust display (X3) ----
+
+fn put_from(home: &std::path::Path, text: &str, source: &str) -> String {
+    let o = run(home, &["put", text, "--source", source]);
+    assert!(o.status.success(), "{}", err(&o));
+    out(&o).trim().to_owned()
+}
+
+#[test]
+fn trust_shows_a_level_with_its_reasons_and_writes_nothing() {
+    let home = tempfile::tempdir().unwrap();
+    let claim = put_from(home.path(), "the claim", "me");
+    let t = run(home.path(), &["trust", &claim]);
+    assert!(t.status.success(), "{}", err(&t));
+    let text = out(&t);
+    // The owner's own note starts at the day-one prior: unproven, never higher.
+    assert!(text.contains("level: unproven"), "{text}");
+    assert!(text.contains("configured day-one prior"), "{text}");
+    assert!(text.contains("0 independent supporter(s)"), "{text}");
+    // A plain `trust` stores nothing: `get` has no trust line afterwards.
+    assert!(!out(&run(home.path(), &["get", &claim])).contains("trust:"));
+}
+
+#[test]
+fn independent_corroboration_raises_the_level_and_the_same_source_counts_once() {
+    let home = tempfile::tempdir().unwrap();
+    let claim = put_from(home.path(), "the claim", "me");
+    let a = put_from(home.path(), "support a", "paper-a");
+    let a2 = put_from(home.path(), "support a again", "paper-a");
+    for s in [&a, &a2] {
+        assert!(
+            run(home.path(), &["link", &claim, "CorroboratedBy", s])
+                .status
+                .success()
+        );
+    }
+    let text = out(&run(home.path(), &["trust", &claim]));
+    assert!(text.contains("level: corroborated"), "{text}");
+    assert!(text.contains("1 independent supporter(s)"), "{text}");
+    // Support from the claim's own source counts nothing.
+    let own = put_from(home.path(), "me again", "me");
+    assert!(
+        run(home.path(), &["link", &claim, "CorroboratedBy", &own])
+            .status
+            .success()
+    );
+    let text = out(&run(home.path(), &["trust", &claim]));
+    assert!(text.contains("1 independent supporter(s)"), "{text}");
+    assert!(text.contains("own source"), "{text}");
+}
+
+#[test]
+fn trust_save_stores_the_snapshot_and_get_then_shows_it() {
+    let home = tempfile::tempdir().unwrap();
+    let claim = put_from(home.path(), "the claim", "me");
+    let o = run(home.path(), &["trust", "--save", &claim]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert!(out(&o).contains("level: unproven"));
+    let got = out(&run(home.path(), &["get", &claim]));
+    assert!(got.contains("trust: unproven"), "{got}");
+    // Forgetting removes it with the chunk.
+    assert!(run(home.path(), &["forget", &claim]).status.success());
+    assert!(!run(home.path(), &["trust", &claim]).status.success());
+}
+
+#[test]
+fn trust_of_an_unknown_chunk_fails_cleanly() {
+    let home = tempfile::tempdir().unwrap();
+    put_from(home.path(), "something", "me");
+    let o = run(home.path(), &["trust", "ffffffff"]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(!err(&o).is_empty());
+}

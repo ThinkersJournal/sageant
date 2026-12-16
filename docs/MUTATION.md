@@ -259,3 +259,7 @@ Windows, `-j 2`, `--no-shuffle`, `-p sageant-trust`, file `crates/sageant-trust/
 ## Run 16: X3 stored records (0.4.9)
 
 Windows, `-j 2`, `--no-shuffle`, `--all-features`, `-p sageant -p sageant-persistant -p sageant-trust`, functions matching `trust` (case-insensitive) only, **not a full run**. First run: 150 mutants (including the 0.4.7 levels code, already covered by run 15); the 8 misses in this release were the reason-count boundary in `TrustSnapshot::decode`, the `contradictors` and `reasons` accessors and the two `PersistStore` trait methods. Killed by a 16-reason round trip, a snapshot with three contradictions and sixteen reasons, and a test that goes through the trait. Rerun over `sageant` and `sageant-persistant`: 49 mutants, 42 caught, 7 unviable, 0 missed. Nothing left uncaught or untried.
+
+## Run 17: X3 display, the CLI `trust` command
+
+Windows, `-j 2`, `--no-shuffle`, `-p sageant-cli`, file `crates/sageant-cli/src/app.rs`, functions matching `trust` or `get` only, **not a full run**. 6 mutants: 6 caught, 0 missed, 0 unviable, 0 timeouts. Tests: `crates/sageant-cli/tests/cli.rs` (the four `trust` tests).

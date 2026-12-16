@@ -64,6 +64,15 @@ enum Command {
         #[arg(long, default_value_t = 10)]
         limit: usize,
     },
+    /// The level a chunk has earned (low, doubtful, unproven, corroborated, well-corroborated, or unrated) and why.
+    /// Reads only unless `--save` is given.
+    Trust {
+        /// The chunk id or a unique prefix of it.
+        id: String,
+        /// Also store the result as the chunk's trust snapshot (raises the store's format, see the README).
+        #[arg(long)]
+        save: bool,
+    },
     /// Every version of a chunk.
     History {
         /// Show times as milliseconds since 1970 instead of a UTC date.
@@ -223,6 +232,7 @@ impl From<Command> for app::Command {
             Command::Get { id, version } => Self::Get { id, version },
             Command::List { collection, all } => Self::List { collection, all },
             Command::Search { query, limit } => Self::Search { query, limit },
+            Command::Trust { id, save } => Self::Trust { id, save },
             Command::History { id, epoch_ms } => Self::History { id, epoch_ms },
             Command::Links { id } => Self::Links { id },
             Command::Link { from, kind, to } => Self::Link { from, kind, to },
