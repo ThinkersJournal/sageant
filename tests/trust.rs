@@ -34,6 +34,20 @@ fn a_snapshot_round_trips_through_its_stored_form_and_decoding_checks_everything
         (t.version(), t.level(), t.supporters(), t.contradictors()),
         (1, "corroborated", 2, 0)
     );
+    assert_eq!(t.reasons(), reasons().as_slice());
+    let busy = TrustSnapshot::new(
+        &id,
+        1,
+        "doubtful",
+        1,
+        3,
+        &vec!["one of sixteen".to_owned(); 16],
+        Timestamp(8),
+    )
+    .unwrap();
+    assert_eq!((busy.supporters(), busy.contradictors()), (1, 3));
+    assert_eq!(busy.reasons().len(), 16);
+    assert_eq!(TrustSnapshot::decode(&busy.encode()).unwrap(), busy);
     let bytes = t.encode();
     assert_eq!(TrustSnapshot::decode(&bytes).unwrap(), t);
     // Anything but exactly what encode writes is corrupt.

@@ -180,3 +180,16 @@ fn a_newer_marker_refuses_snapshots_and_a_corrupt_one_is_named() {
         })
     );
 }
+
+#[test]
+fn the_trait_methods_do_what_the_inherent_ones_do() {
+    use sageant::TrustStore;
+    let dir = tempfile::tempdir().unwrap();
+    let mut p = open(&dir);
+    let a = put(&p, "mine");
+    TrustStore::record_trust(&mut p, &snap(&a, 1, "corroborated")).unwrap();
+    let all = TrustStore::trust_snapshots(&p, &a).unwrap();
+    assert_eq!(all.len(), 1);
+    assert_eq!(all[0].level(), "corroborated");
+    assert_eq!(q_keys(&p).len(), 1);
+}
