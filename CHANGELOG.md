@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.17
 
 - Tests and docs only, no production change: the first full-workspace mutation run (`docs/MUTATION.md` run 23, 1628 mutants) and the tests that kill 20 of its 43 misses (the `unlink` audit name, `MemoryStore::purge` trust cleanup, the archived-share check in `list`, `utc` on 17 known instants, `add` counting non-NFC text, `parse_budget` rejecting 0). The other 22 are listed with their reasons.
 
