@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.10
 
 - X3 display (CLI): `sageant trust <id>` shows the level a chunk has earned (`low` to `well-corroborated`, or `unrated`), the independent supporter and contradiction counts and the reasons, and anything the mapper refused to count; it reads only. `--save` also stores the result as the chunk's trust snapshot (raising the store format to 2, see 0.4.8), and `get` then shows a `trust:` line for the current version. The owner's own notes (origin `User`) start at the day-one prior (`unproven`); no source has an earned record yet. Additive. The MCP envelope is unchanged.
 
