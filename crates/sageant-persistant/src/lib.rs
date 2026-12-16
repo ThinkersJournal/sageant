@@ -1385,6 +1385,51 @@ impl PersistStore {
         })
     }
 
+    /// Delete `from`'s link of `kind` to `target` (another graph) together with its stub, both the forward and the
+    /// reverse record, overwriting them where the backend can. Other links, and the chunk, are untouched. The
+    /// store-format marker stays where it is. Audited as `unlink` with the reason `remote <kind>`, never the stub.
+    ///
+    /// # Errors
+    /// `Invalid("local address")` when `target` is in this graph; `NotFound` or `Forgotten` for the source, and
+    /// `NotFound` when there is no such link; `Corrupt` or `Backend`.
+    pub fn unlink_remote(
+        &self,
+        from: &ChunkId,
+        kind: LinkKind,
+        target: &Address,
+        at: Timestamp,
+    ) -> Result<(), Error> {
+        RemoteLink::check_kind(kind)?;
+        if target.is_local(&self.graph_id()?) {
+            return Err(Error::Invalid("local address"));
+        }
+        self.get(from)?;
+        let (graph, chunk) = (target.graph(), target.chunk());
+        let forward = remote_key(from, kind, graph, chunk);
+        let Some(seen) = self.read(&forward)? else {
+            return Err(Error::NotFound);
+        };
+        let event = AuditEvent::new(
+            at,
+            Action::Unlink,
+            Some(from.clone()),
+            &self.who(""),
+            &format!("remote {}", kind.name()),
+        );
+        let ops = [
+            BatchOp::Require {
+                key: forward.clone(),
+                expected: Some(seen),
+            },
+            self.content_delete(forward),
+            self.content_delete(remote_reverse_key(from, kind, graph, chunk)),
+        ];
+        if self.apply(&ops, &[event])? {
+            return Ok(());
+        }
+        Err(Error::NotFound)
+    }
+
     /// The links `id` has to chunks in other graphs, ordered by (kind, target). Stubs are untrusted text.
     ///
     /// # Errors

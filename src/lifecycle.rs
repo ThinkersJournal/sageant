@@ -121,6 +121,8 @@ pub enum Action {
     Share,
     /// A share was removed; the reason is the collection's name.
     Unshare,
+    /// A link to a chunk in another graph was removed with its stub; the reason is `remote <kind>`, never the stub.
+    Unlink,
 }
 
 /// A caller-held, per-write permission to store text the secret screen flagged as one class. It covers exactly one
@@ -247,6 +249,7 @@ impl Action {
             Self::Overridden => "overridden",
             Self::Share => "share",
             Self::Unshare => "unshare",
+            Self::Unlink => "unlink",
         }
     }
 
@@ -268,6 +271,7 @@ impl Action {
             "overridden" => Self::Overridden,
             "share" => Self::Share,
             "unshare" => Self::Unshare,
+            "unlink" => Self::Unlink,
             _ => return Err(Error::Invalid("action")),
         })
     }
