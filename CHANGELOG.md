@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 - 2026-12-16
 
 - **Breaking (pre-1.0): forget now removes links to the chunk.** Before, a link another chunk had made to a forgotten or purged chunk stayed
   (`sageant links` listed it, an export kept it naming the forgotten id); now `forget` and `purge` remove it, so a forgotten chunk keeps no
