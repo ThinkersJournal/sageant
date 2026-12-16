@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Tests and docs only, no production change: the first full-workspace mutation run (`docs/MUTATION.md` run 23, 1628 mutants) and the tests that kill 20 of its 43 misses (the `unlink` audit name, `MemoryStore::purge` trust cleanup, the archived-share check in `list`, `utc` on 17 known instants, `add` counting non-NFC text, `parse_budget` rejecting 0). The other 22 are listed with their reasons.
+
 ## 0.4.16
 
 - `sageant-trust`: the README is rewritten before the crate's first publish. It no longer says the crate derives no levels (it has since 0.4.7: `derive_level`, `Policy`, `Level`), adds the dependency snippet (`sageant`, `sageant-trust` and, for `derive_level`, `epistemologicant-record`), says who "the owner" is, and gives one example for each of the four refusals and for the level. The README's examples are now compiled and run as doctests (`#[cfg(doctest)] include_str!`), so they cannot go stale. Docs and tests only; no API change.
