@@ -526,11 +526,10 @@ mod tests {
 
     #[test]
     fn a_bad_remote_link_line_refuses_the_whole_file_and_a_version_1_file_may_not_hold_one() {
-        let da = tempfile::tempdir().unwrap();
-        let (mut a, mut c) = (
-            App::open(da.path()).unwrap(),
-            App::open(tempfile::tempdir().unwrap().path()).unwrap(),
-        );
+        // Both directories are held for the whole test: a store opened on a directory that has been deleted cannot
+        // be written on Linux or macOS (this test once built `c` on a temporary that was dropped at once).
+        let (da, dc) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let (a, mut c) = (App::open(da.path()).unwrap(), App::open(dc.path()).unwrap());
         let id = put(&a, "owl notes");
         a.store
             .link_remote(
@@ -577,6 +576,10 @@ mod tests {
         let only_link = format!("{HEADER_V2}\n{rl}\n");
         let s = import(&mut c, &only_link).unwrap();
         assert_eq!((s.remote_links, s.skipped), (0, 1));
-        let _ = &mut a;
+        // Refusals leave the store writable and empty: the same store then takes a good file.
+        assert_eq!(c.store.list(&Filter::new()).unwrap().len(), 0);
+        let whole = import(&mut c, &(good.join("\n") + "\n")).unwrap();
+        assert_eq!((whole.chunks, whole.remote_links), (1, 1));
+        assert_eq!(c.store.remote_links_from(&id).unwrap().len(), 1);
     }
 }
