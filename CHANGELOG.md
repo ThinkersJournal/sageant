@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `MemoryStore` now has the remote-link methods `PersistStore` has: `graph_id`, `link_remote`, `unlink_remote`, `remote_links_from` and `remote_links_to`, with the same rules, errors and audit reasons (`remote <kind>`), and forget and purge remove a chunk's remote links and stubs. Additive; a `MemoryStore` gets a graph id of its own when first asked, different for every store, so ids do not survive a restart. The same tests pass on both stores.
+
 ## 0.4.17
 
 - Tests and docs only, no production change: the first full-workspace mutation run (`docs/MUTATION.md` run 23, 1628 mutants) and the tests that kill 20 of its 43 misses (the `unlink` audit name, `MemoryStore::purge` trust cleanup, the archived-share check in `list`, `utc` on 17 known instants, `add` counting non-NFC text, `parse_budget` rejecting 0). The other 22 are listed with their reasons.

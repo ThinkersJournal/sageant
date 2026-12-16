@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 use std::collections::{BTreeMap, BTreeSet};
 
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use crate::Error;
+use crate::address::{Address, GraphId};
 use crate::decay::{DecayStore, check_pin_cap, pinned_bytes};
 use crate::graph::{closes_cycle, derive_confidence};
 use crate::lifecycle::{
@@ -11,6 +15,7 @@ use crate::model::{
     Chunk, ChunkId, ChunkRef, Confidence, Link, LinkKind, NewChunk, Origin, Status, Timestamp,
 };
 use crate::reader::{Filter, Reader};
+use crate::remote::{MAX_REMOTE_LINKS, RemoteLink, Stub};
 use crate::screen::SecretScreen;
 use crate::share::Share;
 use crate::trust::{TrustSnapshot, TrustStore};
@@ -34,6 +39,10 @@ pub struct MemoryStore {
     trust: BTreeMap<(ChunkId, u32, String), TrustSnapshot>,
     /// Shares by (collection, chunk): a lineage listed in a collection other than its home.
     shares: BTreeMap<(String, ChunkId), Share>,
+    /// Remote links by source chunk, each list ordered by (kind, target); removed with the chunk.
+    remote_links: BTreeMap<ChunkId, Vec<RemoteLink>>,
+    /// This store's graph id, minted on first use and never changed.
+    graph: OnceLock<GraphId>,
     audit: Vec<AuditEvent>,
     /// Set while a `Writer` call runs: names the actor on every entry that call appends.
     acting: Option<String>,
@@ -178,7 +187,7 @@ impl MemoryStore {
     #[must_use]
     pub fn dump_all_text(&self) -> String {
         format!(
-            "{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}",
+            "{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}",
             self.lineages,
             self.links,
             self.tombstones,
@@ -186,6 +195,7 @@ impl MemoryStore {
             self.worth,
             self.trust,
             self.shares,
+            self.remote_links,
             self.audit
         )
     }
@@ -248,6 +258,7 @@ impl MemoryStore {
         self.worth.retain(|(chunk, _, _), _| chunk != id);
         self.trust.retain(|(chunk, _, _), _| chunk != id);
         self.shares.retain(|(_, chunk), _| chunk != id);
+        self.remote_links.remove(id);
         self.pins.remove(id);
         self.flag_derived_from(id);
         self.tombstones.insert(id.clone(), tombstone);
@@ -284,6 +295,7 @@ impl MemoryStore {
         self.worth.retain(|(chunk, _, _), _| chunk != id);
         self.trust.retain(|(chunk, _, _), _| chunk != id);
         self.shares.retain(|(_, chunk), _| chunk != id);
+        self.remote_links.remove(id);
         self.pins.remove(id);
         self.flag_derived_from(id);
         self.tombstones.remove(id);
@@ -812,6 +824,140 @@ impl MemoryStore {
             .ok_or(Error::NotFound)?;
         self.record(at, Action::Unshare, Some(chunk), "", collection);
         Ok(())
+    }
+
+    /// This store's graph id: minted on first use from the process id, the clock and a counter, so no two stores in
+    /// one process share one and a store keeps its id for its whole life. (A `MemoryStore` lives only as long as the
+    /// process, so the id need not survive a restart.)
+    #[must_use]
+    pub fn graph_id(&self) -> GraphId {
+        static MINTED: AtomicU64 = AtomicU64::new(0);
+        self.graph
+            .get_or_init(|| {
+                let nanos = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_nanos());
+                let mut seed = b"sageant-memory-graph".to_vec();
+                seed.extend_from_slice(&std::process::id().to_le_bytes());
+                seed.extend_from_slice(&nanos.to_le_bytes());
+                seed.extend_from_slice(&MINTED.fetch_add(1, Ordering::Relaxed).to_le_bytes());
+                GraphId::from_seed(&seed)
+            })
+            .clone()
+    }
+
+    /// Link `from` (at its current version) to a chunk in another graph, optionally with a stub of what the other
+    /// graph said about it; the stub goes through the secret screen. Audited as `link` with the reason
+    /// `remote <kind>`, never the stub or the target.
+    ///
+    /// # Errors
+    /// `Invalid("remote link kind")` for `part-of` and `derived-from`, `Invalid("local address")` when `target` is
+    /// in this graph, `NotFound` or `Forgotten` for the source, `DuplicateLink`, `TooLarge` past
+    /// [`MAX_REMOTE_LINKS`], `SecretRefused` for a stub the screen flags.
+    pub fn link_remote(
+        &mut self,
+        from: &ChunkId,
+        kind: LinkKind,
+        target: &Address,
+        stub: Option<Stub>,
+        at: Timestamp,
+    ) -> Result<(), Error> {
+        RemoteLink::check_kind(kind)?;
+        if target.is_local(&self.graph_id()) {
+            return Err(Error::Invalid("local address"));
+        }
+        let from_version = self.get(from)?.version;
+        let held = self.remote_links.get(from).map_or(&[][..], Vec::as_slice);
+        if held.iter().any(|l| l.kind == kind && &l.target == target) {
+            return Err(Error::DuplicateLink);
+        }
+        if held.len() >= MAX_REMOTE_LINKS {
+            return Err(Error::TooLarge {
+                measured: held.len() + 1,
+                cap: MAX_REMOTE_LINKS,
+            });
+        }
+        if let Some(stub) = &stub {
+            self.run_screen(&[stub.label(), stub.snippet()], None, at)?;
+        }
+        let list = self.remote_links.entry(from.clone()).or_default();
+        list.push(RemoteLink::new(
+            from.clone(),
+            from_version,
+            kind,
+            target.clone(),
+            stub,
+            at,
+        ));
+        list.sort_by_cached_key(|l| (l.kind, l.target.to_string()));
+        self.record(
+            at,
+            Action::Link,
+            Some(from),
+            "",
+            &format!("remote {}", kind.name()),
+        );
+        Ok(())
+    }
+
+    /// Delete `from`'s link of `kind` to `target` (another graph) together with its stub. Other links and the chunk
+    /// are untouched. Audited as `unlink` with the reason `remote <kind>`, never the stub.
+    ///
+    /// # Errors
+    /// `Invalid("local address")` when `target` is in this graph; `NotFound` or `Forgotten` for the source, and
+    /// `NotFound` when there is no such link.
+    pub fn unlink_remote(
+        &mut self,
+        from: &ChunkId,
+        kind: LinkKind,
+        target: &Address,
+        at: Timestamp,
+    ) -> Result<(), Error> {
+        RemoteLink::check_kind(kind)?;
+        if target.is_local(&self.graph_id()) {
+            return Err(Error::Invalid("local address"));
+        }
+        self.get(from)?;
+        let list = self.remote_links.get_mut(from).ok_or(Error::NotFound)?;
+        let at_index = list
+            .iter()
+            .position(|l| l.kind == kind && &l.target == target)
+            .ok_or(Error::NotFound)?;
+        list.remove(at_index);
+        if list.is_empty() {
+            self.remote_links.remove(from);
+        }
+        self.record(
+            at,
+            Action::Unlink,
+            Some(from),
+            "",
+            &format!("remote {}", kind.name()),
+        );
+        Ok(())
+    }
+
+    /// The remote links made from `id`, ordered by (kind, target).
+    ///
+    /// # Errors
+    /// `NotFound` or `Forgotten`.
+    pub fn remote_links_from(&self, id: &ChunkId) -> Result<Vec<RemoteLink>, Error> {
+        self.get(id)?;
+        Ok(self.remote_links.get(id).cloned().unwrap_or_default())
+    }
+
+    /// The links from chunks here to `chunk` in `graph`, ordered by (kind, source).
+    #[must_use]
+    pub fn remote_links_to(&self, graph: &GraphId, chunk: &ChunkId) -> Vec<RemoteLink> {
+        let mut links: Vec<RemoteLink> = self
+            .remote_links
+            .values()
+            .flatten()
+            .filter(|l| l.target.graph() == graph && l.target.chunk() == chunk)
+            .cloned()
+            .collect();
+        links.sort_by(|a, b| (a.kind, &a.from).cmp(&(b.kind, &b.from)));
+        links
     }
 
     /// The chunks shared into `collection`, ordered by chunk id.
