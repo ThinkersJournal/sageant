@@ -578,8 +578,7 @@ fn a_forgotten_chunk_is_not_in_the_export() {
 }
 
 #[test]
-fn a_link_into_a_forgotten_chunk_stays_is_exported_by_id_only_and_is_skipped_on_import() {
-    // Pins today's behaviour: forget removes the chunk's own links, not the links other chunks made to it.
+fn forgetting_a_chunk_removes_the_links_made_to_it_and_an_older_export_with_one_still_imports() {
     let home = tempfile::tempdir().unwrap();
     let keeper = put(home.path(), "the keeper chunk");
     let gone = put(home.path(), "words that will be forgotten");
@@ -587,20 +586,32 @@ fn a_link_into_a_forgotten_chunk_stays_is_exported_by_id_only_and_is_skipped_on_
     assert!(l.status.success(), "{}", err(&l));
     let line = format!("{keeper} --Related--> {gone}");
     assert_eq!(out(&run(home.path(), &["links", &keeper])).trim(), line);
+    // An export made before the forget, as an older sageant would have kept it: the link is in it.
+    let before = export(home.path());
+    let is_link = |l: &&str| l.contains("\"type\":\"link\"");
+    assert_eq!(before.lines().filter(is_link).count(), 1, "{before}");
+
     assert!(run(home.path(), &["forget", &gone]).status.success());
 
-    // The link is still listed, from either end's survivor.
-    assert_eq!(out(&run(home.path(), &["links", &keeper])).trim(), line);
-    // The export has no content of the forgotten chunk, but the link names its id.
+    // The link is gone from the keeper, and an export made now has no line that names the forgotten chunk.
+    assert!(
+        out(&run(home.path(), &["links", &keeper]))
+            .trim()
+            .is_empty()
+    );
     let dump = export(home.path());
     assert!(!dump.contains("words that will be forgotten"), "{dump}");
-    let link_lines: Vec<&str> = dump.lines().filter(|l| l.contains(&gone)).collect();
-    assert_eq!(link_lines.len(), 1, "{dump}");
-    assert!(link_lines[0].contains("\"type\":\"link\""), "{dump}");
+    assert!(!dump.contains(&gone), "{dump}");
+    assert_eq!(dump.lines().filter(is_link).count(), 0, "{dump}");
 
-    // Importing that file elsewhere brings the keeper and skips the link: its target is not there.
-    let file = home.path().join("dump.jsonl");
-    std::fs::write(&file, &dump).unwrap();
+    // The older file, with the forgotten chunk's own lines taken out, still imports: the link is skipped, its target is missing.
+    let old: String = before
+        .lines()
+        .filter(|l| is_link(l) || !l.contains(&gone))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    let file = home.path().join("old.jsonl");
+    std::fs::write(&file, &old).unwrap();
     let other = tempfile::tempdir().unwrap();
     let imp = run(other.path(), &["import", file.to_str().unwrap()]);
     assert!(imp.status.success(), "{}", err(&imp));

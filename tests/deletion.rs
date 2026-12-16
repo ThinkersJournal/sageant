@@ -147,7 +147,7 @@ fn a_refused_write_appends_only_a_content_free_refused_entry() {
 }
 
 #[test]
-fn links_to_a_forgotten_target_read_as_removed_and_new_links_to_it_are_refused() {
+fn links_to_a_forgotten_target_go_with_it_and_new_links_to_it_are_refused() {
     let mut s = MemoryStore::new();
     let a = put(&mut s, "a text", "cli");
     let b = put(&mut s, "b text", "cli");
@@ -156,13 +156,39 @@ fn links_to_a_forgotten_target_read_as_removed_and_new_links_to_it_are_refused()
     assert_eq!(s.link_target(live[0]), LinkTarget::Present);
     s.forget(&b, "alice", "gone", None, Timestamp(3)).unwrap();
     let after = s.links_from(&a).unwrap();
-    assert_eq!(after.len(), 1); // the link is kept, never dangling: it says so
-    assert_eq!(s.link_target(after[0]), LinkTarget::Removed);
+    assert!(after.is_empty(), "a forgotten chunk keeps no relations");
     let c = put(&mut s, "c text", "cli");
     assert_eq!(
         s.link(&c, LinkKind::Cites, &b, Timestamp(4)).unwrap_err(),
         Error::Forgotten
     );
+}
+
+#[test]
+fn forgetting_removes_every_kind_of_link_made_to_the_chunk_and_keeps_the_rest() {
+    let mut s = MemoryStore::new();
+    let a = put(&mut s, "a text", "cli");
+    let b = put(&mut s, "b text", "cli");
+    let c = put(&mut s, "c text", "cli");
+    let d = put(&mut s, "d text", "cli");
+    s.link(&b, LinkKind::Cites, &a, Timestamp(2)).unwrap();
+    s.link(&c, LinkKind::DerivedFrom, &a, Timestamp(2)).unwrap();
+    s.link(&b, LinkKind::Related, &d, Timestamp(2)).unwrap();
+    s.link(&d, LinkKind::Cites, &c, Timestamp(2)).unwrap();
+    s.forget(&a, "alice", "gone", None, Timestamp(3)).unwrap();
+    let from_b = s.links_from(&b).unwrap();
+    assert_eq!(from_b.len(), 1, "only the link to d is left");
+    assert_eq!((from_b[0].kind(), from_b[0].to()), (LinkKind::Related, &d));
+    assert!(s.links_from(&c).unwrap().is_empty());
+    assert_eq!(
+        s.links_to(&c).unwrap().len(),
+        1,
+        "d's link to c is untouched"
+    );
+    assert_eq!(s.links_to(&a).unwrap_err(), Error::Forgotten);
+    // The derived chunk is still flagged for review, though its link is gone.
+    assert!(s.needs_review(&c).unwrap());
+    assert!(!s.needs_review(&b).unwrap());
 }
 
 #[test]
@@ -262,9 +288,10 @@ fn purge_removes_everything_including_the_tombstone_and_needs_a_person() {
     s.purge(&a, &person, Timestamp(7)).unwrap();
     assert_eq!(s.get(&a).unwrap_err(), Error::NotFound);
     assert!(s.tombstone(&a).is_none());
-    let links = s.links_from(&b).unwrap();
-    assert_eq!(links.len(), 1);
-    assert_eq!(s.link_target(links[0]), LinkTarget::Removed); // "target removed", not a dangling id
+    assert!(
+        s.links_from(&b).unwrap().is_empty(),
+        "purge takes the links to the chunk with it"
+    );
     let dump = s.dump_all_text();
     assert!(!dump.contains("MARKER-TEXT-9f3a") && !dump.contains("MARKER-SRC-77c1"));
     let last = s.audit().last().unwrap();

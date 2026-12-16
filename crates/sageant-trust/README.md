@@ -8,8 +8,8 @@ evidence graph, and the level a claim earns from it.
 - `derive_level` turns that into a `Level` (`low`, `doubtful`, `unproven`, `corroborated`, `well-corroborated`, or `unrated` when there is too
   little evidence to say) with the reasons, from the claim's source record and its independent evidence.
 
-Before the tool is called, the mapper refuses what must never reach it, and says why (in `refusals()`, in `revisions()`, or in the `Refusal` that `import_rating` returns): evidence with a blank source, evidence from a
-chunk that was forgotten or purged, a rating from another graph taken as a level, and a source contradicting itself. Each is shown below.
+Before the tool is called, the mapper refuses what must never reach it, and says why (in `refusals()`, in `revisions()`, or in the `Refusal` that `import_rating` returns): evidence with a blank source, a rating from another graph
+taken as a level, and a source contradicting itself. Each is shown below.
 
 A source is `<origin>/<source text>`, so the same text under two origins is two sources. Everything here reads only: nothing is written, and no
 clock, network or model is used (the time is an argument). It stores no trust records of its own: sageant's `PersistStore` can keep a rating as a
@@ -89,11 +89,13 @@ assert!(mapped.supporters().is_empty());
 assert_eq!(mapped.refusals()[0].case(), RefusalCase::MissingSource);
 ```
 
-**Removed.** Evidence whose chunk was forgotten or purged is not passed on.
+**A forgotten source leaves no trace in the claim.** Forgetting a chunk removes the links made to it (before 0.5.0 they stayed and the
+mapper reported them as `RefusalCase::Removed`), so a claim that lost evidence that way just has less of it and says nothing about
+what went; its independent count is the smaller one. `RefusalCase::Removed` is still in the API for stores that can report a removed target.
 
 ```rust
 use sageant::{LinkKind, MemoryStore, NewChunk, Origin, Timestamp};
-use sageant_trust::{RefusalCase, map_claim};
+use sageant_trust::map_claim;
 
 let mut store = MemoryStore::new();
 let claim = store.put(NewChunk::new("notes", "note", "the claim", Origin::User, "me"), Timestamp(1)).unwrap().id;
@@ -102,8 +104,7 @@ store.link(&claim, LinkKind::CorroboratedBy, &gone, Timestamp(3)).unwrap();
 store.forget(&gone, "me", "no longer wanted", None, Timestamp(4)).unwrap();
 
 let mapped = map_claim(&store, &claim).unwrap();
-assert!(mapped.supporters().is_empty());
-assert_eq!(mapped.refusals()[0].case(), RefusalCase::Removed);
+assert!(mapped.supporters().is_empty() && mapped.refusals().is_empty());
 ```
 
 **A source contradicting itself.** A `contradicted-by` link to a chunk with the claim's own origin and source is a revision, listed in

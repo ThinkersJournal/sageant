@@ -8,7 +8,8 @@
 //! **refuse, before the tool is called**, what must never reach it:
 //!
 //! - **no source** (case e): evidence whose chunk has a blank source is not passed on, and the refusal says so;
-//! - **removed** (case f, at mapping time): evidence whose chunk was forgotten or purged is not passed on;
+//! - **removed** (case f, at mapping time): evidence whose chunk a store reports as removed is not passed on (a sageant store removes the
+//!   links when it forgets or purges a chunk, so for it the claim just has less evidence and nothing is reported);
 //! - **a rating from another graph** (case g): [`MappedClaim::import_rating`] takes it as one more piece of evidence
 //!   whose source is the remote's own, never as a level; the level it claims is kept as text for display only;
 //! - **a source contradicting itself** (case h): a `contradicted-by` link to a chunk with the claim's own origin and
@@ -60,7 +61,8 @@ pub enum Item {
 pub enum RefusalCase {
     /// The evidence has no source (case e).
     MissingSource,
-    /// The evidence's chunk was forgotten or purged.
+    /// The evidence's chunk was reported as removed. A sageant store no longer produces this: forgetting a chunk removes the links made
+    /// to it.
     Removed,
     /// An imported rating is about a different claim than the one mapped.
     WrongClaim,

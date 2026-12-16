@@ -153,7 +153,7 @@ enum Command {
         reason: String,
     },
     /// Write every chunk version and link as JSON lines (to standard output, or --out FILE). A forgotten chunk's content is not
-    /// in it; a link another chunk made to it is, and names its id.
+    /// in it, and neither are the links made to it.
     Export {
         /// Write to this file instead of standard output.
         #[arg(long, value_name = "FILE")]

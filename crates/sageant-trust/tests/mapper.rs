@@ -205,7 +205,7 @@ fn case_g_an_imported_rating_enters_as_evidence_with_its_own_source_never_as_a_l
 }
 
 #[test]
-fn evidence_from_a_removed_chunk_is_not_passed_on() {
+fn evidence_from_a_forgotten_chunk_is_gone_with_it_and_leaves_no_refusal() {
     let mut s = MemoryStore::new();
     let claim = put(&mut s, "the claim", Origin::User, "me");
     let gone = put(&mut s, "to forget", Origin::Web, "w1");
@@ -214,15 +214,9 @@ fn evidence_from_a_removed_chunk_is_not_passed_on() {
     link(&mut s, &claim, LinkKind::CorroboratedBy, &kept);
     s.forget(&gone, "t", "", None, Timestamp(3)).unwrap();
     let m = map_claim(&s, &claim).unwrap();
+    // Forget removed the link with the chunk, so the claim simply has less evidence and nothing names what went.
     assert_eq!(m.supporters(), [chunk(&kept)]);
-    assert_eq!(m.refusals().len(), 1);
-    assert_eq!(m.refusals()[0].case(), RefusalCase::Removed);
-    assert_eq!(m.refusals()[0].target(), Some(&gone));
-    assert_eq!(
-        m.refusals()[0].reason(),
-        "the evidence was forgotten or purged"
-    );
-    assert_eq!(m.refusals()[0].kind(), Some(LinkKind::CorroboratedBy));
+    assert!(m.refusals().is_empty(), "{:?}", m.refusals());
 }
 
 #[test]
