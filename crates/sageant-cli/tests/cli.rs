@@ -1482,3 +1482,39 @@ fn unshare_and_refusals_and_forget_keep_membership_honest() {
         1
     );
 }
+
+#[test]
+fn search_in_a_collection_finds_what_is_shared_into_it_at_the_shown_version() {
+    let home = tempfile::tempdir().unwrap();
+    let mine = put_in(home.path(), "zebrafish husbandry notes", "notes");
+    put_in(home.path(), "team standup agenda", "team");
+    let hits = |q: &str, c: &str| out(&run(home.path(), &["search", q, "--collection", c]));
+    assert!(
+        hits("zebrafish", "team").trim().is_empty(),
+        "not shared yet"
+    );
+    assert!(
+        hits("zebrafish", "notes").contains(&mine),
+        "positive control: home collection"
+    );
+    assert!(run(home.path(), &["share", &mine, "team"]).status.success());
+    let shared = hits("zebrafish", "team");
+    assert!(shared.contains(&mine), "{shared}");
+    assert!(shared.contains("[shared from notes]"), "{shared}");
+    assert!(
+        hits("standup", "team").contains("standup"),
+        "its own chunks still found"
+    );
+    assert!(!hits("standup", "team").contains("[shared"));
+    // Without --collection nothing changes: one hit, unmarked.
+    let all = out(&run(home.path(), &["search", "zebrafish"]));
+    assert_eq!(all.lines().count(), 1, "{all}");
+    assert!(!all.contains("[shared"));
+    // Unshared, it is gone from the team search again.
+    assert!(
+        run(home.path(), &["unshare", &mine, "team"])
+            .status
+            .success()
+    );
+    assert!(hits("zebrafish", "team").trim().is_empty());
+}

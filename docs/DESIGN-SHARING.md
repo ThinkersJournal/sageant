@@ -1,6 +1,6 @@
 # Design note: sharing by reference (ROADMAP X5, docs only)
 
-Status: **approved as recommended by pm-ants 2026-12-16 (Q1 to Q5; read scoping is out, CireSnave 2026-11-18: no extra privacy guard). Built in slices:** core and `MemoryStore` shares, the persistent store (`s/` and `z/`), the CLI `share`, `unshare` and the `list --collection` marks. **Not yet:** search following shares. **Sharing is membership, not visibility.** Original text: The row reads: "Sharing: a chunk version referenced from a shared
+Status: **approved as recommended by pm-ants 2026-12-16 (Q1 to Q5; read scoping is out, CireSnave 2026-11-18: no extra privacy guard). Built in slices:** core and `MemoryStore` shares, the persistent store (`s/` and `z/`), the CLI `share`, `unshare` and the `list --collection` marks. **Also:** CLI `search --collection` follows shares. **Sharing is membership, not visibility.** Original text: The row reads: "Sharing: a chunk version referenced from a shared
 collection, so the existing per-collection grants apply. No new per-entry grant scope, no new privacy guard" (approved 2026-11-18).
 Prior art and its gaps: `SURVEY-SHARING.md`. Facts about code are from `origin/main` 17b7f17.
 

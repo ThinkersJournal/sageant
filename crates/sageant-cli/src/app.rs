@@ -63,6 +63,7 @@ pub enum Command {
     Search {
         query: String,
         limit: usize,
+        collection: Option<String>,
     },
     Trust {
         id: String,
@@ -365,7 +366,11 @@ pub fn run(home: Option<PathBuf>, command: Command) -> Result<(), Failure> {
         } => put(&mut app, text, &collection, &kind, &source),
         Command::Get { id, version } => get(&app, &id, version),
         Command::List { collection, all } => list(&app, collection.as_deref(), all),
-        Command::Search { query, limit } => search(&mut app, &query, limit),
+        Command::Search {
+            query,
+            limit,
+            collection,
+        } => search(&mut app, &query, limit, collection.as_deref()),
         Command::Trust { id, save } => trust(&app, &id, save),
         Command::History { id, epoch_ms } => history(&app, &id, epoch_ms),
         Command::Links { id } => links(&app, &id),
@@ -611,19 +616,56 @@ fn list(app: &App, collection: Option<&str>, all: bool) -> Result<(), Failure> {
     Ok(())
 }
 
-fn search(app: &mut App, query: &str, limit: usize) -> Result<(), Failure> {
+fn search(
+    app: &mut App,
+    query: &str,
+    limit: usize,
+    collection: Option<&str>,
+) -> Result<(), Failure> {
     if app.retriever.index_mut().stats()?.docs == 0 && !app.store.list(&Filter::new())?.is_empty() {
         app.reindex()?;
     }
-    for hit in app
+    let mut filter = Filter::new();
+    if let Some(c) = collection {
+        filter = filter.collection(c);
+    }
+    let mut hits = app
         .retriever
-        .retrieve(&Query::new(query).limit(limit), &app.store)?
-    {
+        .retrieve(&Query::new(query).filter(filter).limit(limit), &app.store)?;
+    let mut shared_hits = std::collections::BTreeSet::new();
+    if let Some(c) = collection {
+        // Chunks listed in `c` by reference: found at the version the listing shows (the pin, or the newest).
+        let shares = app.store.shares_in(c)?;
+        if !shares.is_empty() {
+            let wide = Query::new(query)
+                .filter(Filter::new().include_superseded())
+                .limit(usize::MAX);
+            for hit in app.retriever.retrieve(&wide, &app.store)? {
+                for share in &shares {
+                    let head = app.store.get(share.chunk())?.version();
+                    if &hit.chunk().id == share.chunk()
+                        && hit.chunk().version == share.shown_version(head)
+                    {
+                        shared_hits.insert(hit.chunk().id.clone());
+                        hits.push(hit.clone());
+                    }
+                }
+            }
+            hits.sort_by(|a, b| b.score().cmp(&a.score()));
+            hits.truncate(limit);
+        }
+    }
+    for hit in hits {
         let chunk = app
             .store
             .get_version(&hit.chunk().id, hit.chunk().version)?;
+        let mark = if shared_hits.contains(&hit.chunk().id) {
+            format!(" [shared from {}]", chunk.collection())
+        } else {
+            String::new()
+        };
         println!(
-            "{:>6}  {}  {}",
+            "{:>6}  {}  {}{mark}",
             hit.score().unwrap_or(0),
             hit.chunk().id.as_str(),
             snippet(chunk.content())
