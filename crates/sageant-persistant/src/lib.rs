@@ -35,7 +35,8 @@ use sageant::{
     Action, Actor, Address, AuditEvent, Chunk, ChunkId, ChunkRef, Confidence, Error, Filter,
     GraphId, Link, LinkKind, LinkTarget, MAX_REMOTE_LINKS, NewChunk, Origin, PersonAuthority,
     RemoteLink, Removed, SecretOverride, SecretScreen, Status, Stub, Timestamp, Tombstone,
-    WORTH_MODEL, Worth, WorthSnapshot, WorthStore, Writer, closes_cycle, derive_confidence,
+    TrustSnapshot, TrustStore, WORTH_MODEL, Worth, WorthSnapshot, WorthStore, Writer, closes_cycle,
+    derive_confidence,
 };
 
 pub(crate) const SCAN_PAGE: usize = 256;
@@ -72,6 +73,11 @@ fn review_key(id: &ChunkId) -> String {
 /// A worth snapshot: `w/<id>/<version, 10 digits>/<model id>`.
 fn worth_key(id: &ChunkId, version: u32, model_id: &str) -> String {
     format!("w/{}/{version:010}/{model_id}", id.as_str())
+}
+
+/// A trust snapshot: `q/<id>/<version, 10 digits>/<model id>`.
+fn trust_key(id: &ChunkId, version: u32, model_id: &str) -> String {
+    format!("q/{}/{version:010}/{model_id}", id.as_str())
 }
 
 fn audit_key(seq: u64) -> String {
@@ -1588,6 +1594,9 @@ impl PersistStore {
         for key in self.scan_keys(&format!("w/{}/", id.as_str()))? {
             ops.push(self.content_delete(key));
         }
+        for key in self.scan_keys(&format!("q/{}/", id.as_str()))? {
+            ops.push(self.content_delete(key));
+        }
         Ok(ops)
     }
 
@@ -1874,6 +1883,103 @@ impl PersistStore {
         }
     }
 
+    /// File `snapshot` for its chunk and version, replacing any in that slot. Derived data: not audited, and it changes
+    /// no chunk. The first one raises the store-format marker to [`STORE_FORMAT`], because a build older than this
+    /// would not know to remove it on `forget`. The write requires the chunk's head and link generation unchanged and
+    /// bumps the generation, so a `forget` that read the snapshot keys before this landed retries and removes it.
+    ///
+    /// # Errors
+    /// `NotFound` or `Forgotten`; `Invalid("trust version")` for a version the chunk has not reached; `StoreFormat`
+    /// for a store newer than this build; `Corrupt` or `Backend`.
+    pub fn record_trust(&self, snapshot: &TrustSnapshot) -> Result<(), Error> {
+        self.record_trust_inner(snapshot, None)
+    }
+
+    /// [`record_trust`](Self::record_trust), running `hook` once after the reads and before the commit. Test only.
+    #[doc(hidden)]
+    pub fn record_trust_with_hook_for_test(
+        &self,
+        snapshot: &TrustSnapshot,
+        hook: &dyn Fn(),
+    ) -> Result<(), Error> {
+        self.record_trust_inner(snapshot, Some(hook))
+    }
+
+    fn record_trust_inner(
+        &self,
+        snapshot: &TrustSnapshot,
+        hook: Option<&dyn Fn()>,
+    ) -> Result<(), Error> {
+        let id = snapshot.id();
+        for attempt in 0..GEN_RETRIES {
+            let head = self.head(id)?.ok_or_else(|| self.missing(id))?;
+            if snapshot.version() > head {
+                return Err(Error::Invalid("trust version"));
+            }
+            self.raise_format(STORE_FORMAT)?;
+            let generation = self.read(&gen_key(id))?;
+            let ops = vec![
+                BatchOp::Require {
+                    key: head_key(id),
+                    expected: Some(head.to_string().into_bytes()),
+                },
+                BatchOp::Require {
+                    key: gen_key(id),
+                    expected: generation.clone(),
+                },
+                BatchOp::Put {
+                    key: gen_key(id),
+                    value: bumped(generation.as_ref())?,
+                    ttl: NO_TTL,
+                },
+                BatchOp::Put {
+                    key: trust_key(id, snapshot.version(), snapshot.model_id()),
+                    value: snapshot.encode(),
+                    ttl: NO_TTL,
+                },
+            ];
+            if attempt == 0
+                && let Some(hook) = hook
+            {
+                hook();
+            }
+            if self.apply(&ops, &[])? {
+                return Ok(());
+            }
+        }
+        Err(Error::Backend("trust contention".to_owned()))
+    }
+
+    /// Every trust snapshot of `id`, ordered by version then model id.
+    ///
+    /// # Errors
+    /// `NotFound` or `Forgotten`; `Corrupt` for a record that is not the one its key names; `Backend`.
+    pub fn trust_snapshots(&self, id: &ChunkId) -> Result<Vec<TrustSnapshot>, Error> {
+        self.head(id)?.ok_or_else(|| self.missing(id))?;
+        let prefix = format!("q/{}/", id.as_str());
+        let mut out = Vec::new();
+        let mut after: Option<String> = None;
+        loop {
+            let page = self
+                .kv
+                .ordered_scan_values(&prefix, after.as_deref(), SCAN_PAGE)
+                .map_err(kv_error)?;
+            for (key, value) in page.entries {
+                let snapshot = TrustSnapshot::decode(&value)?;
+                if snapshot.id() != id
+                    || key != trust_key(id, snapshot.version(), snapshot.model_id())
+                {
+                    return Err(Error::Corrupt("key does not match record"));
+                }
+                out.push(snapshot);
+            }
+            match page.next {
+                Some(cursor) => after = Some(cursor),
+                None => return Ok(out),
+            }
+        }
+    }
+
     /// The tombstone of a forgotten lineage, if it is currently forgotten.
     ///
     /// # Errors
@@ -2070,6 +2176,15 @@ impl WorthStore for PersistStore {
     }
     fn worth_snapshots(&self, id: &ChunkId) -> Result<Vec<WorthSnapshot>, Error> {
         Self::worth_snapshots(self, id)
+    }
+}
+
+impl TrustStore for PersistStore {
+    fn record_trust(&mut self, snapshot: &TrustSnapshot) -> Result<(), Error> {
+        Self::record_trust(self, snapshot)
+    }
+    fn trust_snapshots(&self, id: &ChunkId) -> Result<Vec<TrustSnapshot>, Error> {
+        Self::trust_snapshots(self, id)
     }
 }
 

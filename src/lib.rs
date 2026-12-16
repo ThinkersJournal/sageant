@@ -24,6 +24,7 @@ mod retrieve;
 mod screen;
 mod sha256;
 mod store;
+mod trust;
 mod worth;
 mod writer;
 
@@ -52,5 +53,8 @@ pub use screen::RegisteredSecrets;
 pub use screen::SecretScreen;
 pub use sha256::sha256_hex;
 pub use store::MemoryStore;
+pub use trust::{
+    MAX_TRUST_REASON_BYTES, MAX_TRUST_REASONS, TRUST_LEVELS, TRUST_MODEL, TrustSnapshot, TrustStore,
+};
 pub use worth::{Component, WORTH_MODEL, Worth, WorthParams, WorthSnapshot, WorthStore, worth_of};
 pub use writer::Writer;

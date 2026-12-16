@@ -242,3 +242,33 @@ fn the_same_inputs_give_the_same_rating_and_the_order_of_levels_is_fixed() {
     assert_eq!(Level::Unrated.rank(), None);
     assert_eq!(Level::WellCorroborated.name(), "well-corroborated");
 }
+
+#[test]
+fn a_rating_becomes_a_snapshot_that_a_store_keeps_and_every_level_name_is_storable() {
+    use sageant::TrustStore;
+    let mut s = MemoryStore::new();
+    let claim = put(&mut s, "the claim", Origin::User, "me");
+    let a = put(&mut s, "a", Origin::Web, "https://a.example");
+    link(&mut s, &claim, LinkKind::CorroboratedBy, &a);
+    let r = rate(&s, &claim, &Policy::proposed());
+    let snap = r.snapshot(&claim, 1, Timestamp(NOW as u64)).unwrap();
+    assert_eq!(snap.level(), "corroborated");
+    assert_eq!((snap.supporters(), snap.contradictors()), (1, 0));
+    assert_eq!(snap.reasons(), r.reasons());
+    s.record_trust(&snap).unwrap();
+    assert_eq!(s.trust_snapshots(&claim).unwrap(), vec![snap]);
+    for level in [
+        Level::Unrated,
+        Level::Low,
+        Level::Doubtful,
+        Level::Unproven,
+        Level::Corroborated,
+        Level::WellCorroborated,
+    ] {
+        assert!(
+            sageant::TRUST_LEVELS.contains(&level.name()),
+            "{}",
+            level.name()
+        );
+    }
+}

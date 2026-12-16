@@ -95,7 +95,7 @@ the `content` field, as data. What a client writes is marked as written by an ag
 |---|---|
 | `sageant` | The model and rules: chunks, versions, links, confidence, deletion, an in-memory store |
 | `sageant-lexical` | BM25 search with integer-only scoring, behind a `TextIndex` trait |
-| `sageant-trust` | maps a claim and its links onto EpistemologicAnt's evidence graph, refusing evidence with no source, a removed source or a source contradicting itself and derives a level (`low` to `well-corroborated`, or `unrated`) with its reasons; stored records and display are not here yet |
+| `sageant-trust` | maps a claim and its links onto EpistemologicAnt's evidence graph, refusing evidence with no source, a removed source or a source contradicting itself and derives a level (`low` to `well-corroborated`, or `unrated`) with its reasons; the library can store that as a snapshot per chunk version (removed by `forget` and `purge`, not in `export`); display is not here yet |
 | `sageant-persistant` | A durable store and text index on PersistAnt key-value backends (SQLite) |
 | `sageant-mcp` | The MCP server |
 | `sageant-cli` | The `sageant` command |

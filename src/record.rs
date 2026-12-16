@@ -11,6 +11,7 @@ use crate::lifecycle::{Action, AuditEvent, Tombstone};
 use crate::model::{Chunk, ChunkId, Confidence, Link, LinkKind, Origin, Status, Timestamp};
 use crate::sha256::sha256_hex;
 use crate::store::check_text;
+use crate::trust::TrustSnapshot;
 use crate::worth::{COMPONENT_NAMES, Component, Worth, WorthSnapshot};
 use crate::{Address, RemoteLink, Stub};
 
@@ -482,6 +483,88 @@ impl WorthSnapshot {
             computed_at,
             worth: Worth::from_parts(score_bp, components, version, half_life),
         };
+        if snapshot.encode() != bytes {
+            return Err(Error::Corrupt("not canonical"));
+        }
+        Ok(snapshot)
+    }
+}
+
+const TRUST_HEADER: &str = "sageant-trust/1\n";
+
+impl TrustSnapshot {
+    /// The canonical stored form of this snapshot: a level, counts and reasons in our own words, never content.
+    #[must_use]
+    pub fn encode(&self) -> Vec<u8> {
+        let mut out = TRUST_HEADER.as_bytes().to_vec();
+        put_field(&mut out, "id", self.id.as_str().as_bytes());
+        put_field(&mut out, "version", self.version.to_string().as_bytes());
+        put_field(&mut out, "model", self.model_id.as_bytes());
+        put_field(
+            &mut out,
+            "computed_at",
+            self.computed_at.0.to_string().as_bytes(),
+        );
+        put_field(&mut out, "level", self.level.as_bytes());
+        put_field(
+            &mut out,
+            "supporters",
+            self.supporters.to_string().as_bytes(),
+        );
+        put_field(
+            &mut out,
+            "contradictors",
+            self.contradictors.to_string().as_bytes(),
+        );
+        put_field(
+            &mut out,
+            "reasons",
+            self.reasons.len().to_string().as_bytes(),
+        );
+        for r in &self.reasons {
+            put_field(&mut out, "reason", r.as_bytes());
+        }
+        out
+    }
+
+    /// Read a stored snapshot back, verifying it.
+    ///
+    /// # Errors
+    /// `Corrupt` for anything that is not exactly what `encode` writes, a level that is not one of the known names, a
+    /// zero version, reasons the constructor would refuse, or a model id that is not safe in a key.
+    pub fn decode(bytes: &[u8]) -> Result<Self, Error> {
+        let mut cur = Cursor { rest: bytes };
+        cur.header(TRUST_HEADER)?;
+        let chunk_id = id(cur.field("id")?)?;
+        let version: u32 = number(cur.field("version")?)?;
+        let model_id = cur.field("model")?.to_owned();
+        let computed_at = Timestamp(number(cur.field("computed_at")?)?);
+        let level = cur.field("level")?.to_owned();
+        let supporters: u32 = number(cur.field("supporters")?)?;
+        let contradictors: u32 = number(cur.field("contradictors")?)?;
+        let count: usize = number(cur.field("reasons")?)?;
+        if count > crate::trust::MAX_TRUST_REASONS {
+            return Err(Error::Corrupt("reasons"));
+        }
+        let mut reasons = Vec::with_capacity(count);
+        for _ in 0..count {
+            reasons.push(cur.field("reason")?.to_owned());
+        }
+        cur.finish()?;
+        if !model_id_ok(&model_id) {
+            return Err(Error::Corrupt("fields"));
+        }
+        let mut snapshot = Self::new(
+            &chunk_id,
+            version,
+            &level,
+            supporters,
+            contradictors,
+            &reasons,
+            computed_at,
+        )
+        .map_err(|_| Error::Corrupt("fields"))?;
+        snapshot.model_id = model_id;
         if snapshot.encode() != bytes {
             return Err(Error::Corrupt("not canonical"));
         }
