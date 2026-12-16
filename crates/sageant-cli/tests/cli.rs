@@ -1650,3 +1650,19 @@ fn an_archived_chunk_shared_into_a_collection_is_listed_there_only_with_all() {
         "{all}"
     );
 }
+
+#[test]
+fn add_counts_a_file_whose_text_is_not_nfc_as_unreadable_and_adds_the_others() {
+    let home = tempfile::tempdir().unwrap();
+    let notes = tempfile::tempdir().unwrap();
+    write(&notes.path().join("fine.txt"), "an ordinary note");
+    // "e" followed by a combining acute accent: valid UTF-8 but not normalised, which a store refuses.
+    write(&notes.path().join("decomposed.txt"), "cafe\u{301} notes");
+    let o = run(home.path(), &["add", notes.path().to_str().unwrap()]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert!(
+        err(&o).contains("added 1 (0 already present); skipped: 0 links, 0 outside the folder, 0 too large, 1 unreadable, 0 other files"),
+        "{}",
+        err(&o)
+    );
+}
