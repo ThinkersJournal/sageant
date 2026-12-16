@@ -145,7 +145,14 @@ fn id_of(v: &Value, key: &str, n: usize) -> Result<ChunkId, Failure> {
 }
 
 /// Read the whole file before changing anything: a bad file imports nothing.
-fn parse(input: &str) -> Result<(Vec<ChunkLine>, Vec<LinkLine>, Vec<ShareLine>), Failure> {
+/// What a whole export file holds.
+struct Parsed {
+    chunks: Vec<ChunkLine>,
+    links: Vec<LinkLine>,
+    shares: Vec<ShareLine>,
+}
+
+fn parse(input: &str) -> Result<Parsed, Failure> {
     let mut lines = input.lines().enumerate().map(|(i, l)| (i + 1, l.trim()));
     let version = match lines.next() {
         Some((_, first)) => serde_json::from_str::<Value>(first)
@@ -246,7 +253,11 @@ fn parse(input: &str) -> Result<(Vec<ChunkLine>, Vec<LinkLine>, Vec<ShareLine>),
             }
         }
     }
-    Ok((chunks, links, shares))
+    Ok(Parsed {
+        chunks,
+        links,
+        shares,
+    })
 }
 
 /// What an import did.
@@ -262,7 +273,11 @@ pub struct Summary {
 }
 
 pub fn import(app: &mut App, input: &str) -> Result<Summary, Failure> {
-    let (mut chunks, links, shares) = parse(input)?;
+    let Parsed {
+        mut chunks,
+        links,
+        shares,
+    } = parse(input)?;
     chunks.sort_by(|a, b| (&a.id, a.version, a.line).cmp(&(&b.id, b.version, b.line)));
     let actor = app.actor.clone();
     let mut done = Summary {
