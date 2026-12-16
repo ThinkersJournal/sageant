@@ -1608,7 +1608,7 @@ impl PersistStore {
     }
 
     /// The operations that remove a lineage: its versions and head, its outgoing links (and their reverse
-    /// entries), and a review flag on every chunk derived from it. Links pointing at it stay and read as removed.
+    /// entries), the links pointing at it (and their reverse entries), and a review flag on every chunk derived from it.
     fn removal_ops(&self, id: &ChunkId) -> Result<Vec<BatchOp>, Error> {
         let mut ops = Vec::new();
         for chunk in self.history(id)? {
@@ -1670,9 +1670,8 @@ impl PersistStore {
     }
 
     /// Remove a chunk's content (every version), its source, its hash and its outgoing links, leaving a minimal
-    /// tombstone. Links pointing at it stay and read as removed (the command line lists them as they are, an export
-    /// keeps them naming its id, and an import skips a link whose target is missing); chunks derived from it are
-    /// flagged for review. "Unretrievable", not "erased": a backend may keep old pages until it is compacted.
+    /// tombstone. Links pointing at it are removed too (a forgotten chunk keeps no relations; an import skips a link
+    /// whose target is missing, so a file made before still imports); chunks derived from it are flagged for review. "Unretrievable", not "erased": a backend may keep old pages until it is compacted.
     ///
     /// # Errors
     /// `NotFound`, `Forgotten` if it is already forgotten, `Conflict` if another writer changed the chunk

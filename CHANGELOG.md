@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Breaking (pre-1.0): forget now removes links to the chunk.** Before, a link another chunk had made to a forgotten or purged chunk stayed
+  (`sageant links` listed it, an export kept it naming the forgotten id); now `forget` and `purge` remove it, so a forgotten chunk keeps no
+  relations. Chunks derived from it are still flagged for review, as before. An export file made earlier that still has such a link imports
+  fine: the link is skipped because its target is not there. `sageant-trust` no longer reports `RefusalCase::Removed` for sageant stores (the
+  link is gone, so the claim just has less evidence and its independent count is the smaller one); the variant stays in the API. README,
+  rustdoc, `export` help and the design notes say the new behaviour.
+
 ## 0.4.19 - 2026-12-16
 
 - Docs and tests only, no behaviour change: the READMEs now list every command (`trust`, `share`, `unshare`, `pin`, `unpin`, `budget`, `maintain`), say that link kinds are case-sensitive, that `link` and `archive` print nothing on success, that a bare `serve` exits with "connection closed: initialize request", and that building takes several minutes. They also state what `forget` does with links other chunks made to the forgotten chunk today: they stay, an export keeps them naming its id, and an import skips them. A test pins that.

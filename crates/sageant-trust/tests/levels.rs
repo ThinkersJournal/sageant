@@ -132,6 +132,41 @@ fn independent_corroboration_raises_the_level_and_repeats_from_one_source_count_
 }
 
 #[test]
+fn a_claim_that_lost_evidence_to_forget_reports_the_smaller_independent_count() {
+    let mut s = MemoryStore::new();
+    let claim = put(&mut s, "the claim", Origin::User, "me");
+    let mut kept = Vec::new();
+    for (t, src) in [
+        ("a", "https://a.example"),
+        ("b", "https://b.example"),
+        ("c", "calc 1.0"),
+    ] {
+        let x = put(&mut s, t, Origin::Web, src);
+        link(&mut s, &claim, LinkKind::CorroboratedBy, &x);
+        kept.push(x);
+    }
+    let p = Policy::proposed();
+    let before = rate(&s, &claim, &p);
+    assert_eq!(before.independent_supporters(), 3);
+    s.forget(&kept[2], "t", "", None, Timestamp(3)).unwrap();
+    let after = rate(&s, &claim, &p);
+    assert_eq!(after.independent_supporters(), 2, "{:?}", after.reasons());
+    assert!(
+        after
+            .reasons()
+            .iter()
+            .any(|r| r.contains("2 independent supporter(s)")),
+        "{:?}",
+        after.reasons()
+    );
+    assert!(
+        !after.reasons().iter().any(|r| r.contains("3 independent")),
+        "the old count must not be reported: {:?}",
+        after.reasons()
+    );
+}
+
+#[test]
 fn a_source_corroborating_its_own_claim_counts_nothing_and_says_so() {
     let mut s = MemoryStore::new();
     let claim = put(&mut s, "the claim", Origin::Web, "https://a.example");
