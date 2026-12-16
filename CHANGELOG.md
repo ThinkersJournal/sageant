@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- X4: `sageant export` and `import` carry links to chunks in other graphs, with their stubs. Such a link is a `{"type":"remote_link","from","from_version","kind","to","stub","created_at"}` line (`to` is the address text, `stub` null or `{"label","snippet"}`), and a store holding any writes export version 2 (a store with neither remote links nor shares still writes version 1). `import` checks every line before changing anything (a bad address, a `part-of` or `derived-from` kind, an empty stub label, or a remote link in a version 1 file refuses the whole file, naming the line); a link whose source is not in the store, that already exists, whose address is this store's own, or whose stub trips this store's secret screen is skipped and counted. A remote link is restored on its source chunk's current version. A build that only knows version 1, or knows 2 but not this line type, refuses the file whole. The import summary names remote links when the file had version 2 lines. Additive.
+
 ## 0.4.14
 
 - X5: `sageant export` and `import` carry shares. A store with at least one share writes `{"sageant_export":2}` and `{"type":"share","collection","chunk","pin","created_at"}` lines; a store without shares still writes version 1, byte for byte as before. `import` reads versions 1 and 2, refuses a newer version ("made by a newer sageant") and a share line in a version 1 file, whole, naming the line, and a build that only knows version 1 refuses a version 2 file, since it cannot represent the shares. Importing is idempotent (an existing share is skipped). The import summary adds `, N shares` only when the file had share lines. Remote links (X4) are still not exported.

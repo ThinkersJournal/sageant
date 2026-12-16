@@ -69,7 +69,7 @@ A collection over 75% of its budget is brought down to 65%: the chunks with the 
 
 ## Links to other graphs (library only for now)
 
-A chunk can link to a chunk in a different store, named by an address: `sageant:1:<graph id>/<chunk id>`, optionally pinned to a version and a content hash (`@<version>:sha-256:<hash>`). Only the library (`PersistStore::link_remote`) makes them: there is no CLI command, MCP tool, `export` or `import` for them yet, and an `import` file with such a record is refused rather than skipped.
+A chunk can link to a chunk in a different store, named by an address: `sageant:1:<graph id>/<chunk id>`, optionally pinned to a version and a content hash (`@<version>:sha-256:<hash>`). Only the library (`PersistStore::link_remote`) makes them: there is no CLI command or MCP tool for them yet. `export` and `import` carry them (export version 2, with the stub); a remote link is restored on its source chunk's current version, and one whose source is not in the store, or whose address is this store's own, is skipped and counted.
 
 - Four kinds may cross graphs: `Cites`, `Related`, `CorroboratedBy` and `ContradictedBy`. `PartOf` and `DerivedFrom` are refused, since they say a chunk is made of or built from another one in the same store.
 - A link may carry a stub: a short label and snippet copied from the other graph. It is that graph's claim, not a fact: it is screened for secrets, capped at 120 and 400 bytes, and never checked against the target. A pin is checked only for `sha-256` (other algorithms read as unverifiable).
