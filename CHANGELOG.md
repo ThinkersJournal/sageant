@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.16
 
 - `sageant-trust`: the README is rewritten before the crate's first publish. It no longer says the crate derives no levels (it has since 0.4.7: `derive_level`, `Policy`, `Level`), adds the dependency snippet (`sageant`, `sageant-trust` and, for `derive_level`, `epistemologicant-record`), says who "the owner" is, and gives one example for each of the four refusals and for the level. The README's examples are now compiled and run as doctests (`#[cfg(doctest)] include_str!`), so they cannot go stale. Docs and tests only; no API change.
 
