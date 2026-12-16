@@ -578,6 +578,46 @@ fn a_forgotten_chunk_is_not_in_the_export() {
 }
 
 #[test]
+fn a_link_into_a_forgotten_chunk_stays_is_exported_by_id_only_and_is_skipped_on_import() {
+    // Pins today's behaviour: forget removes the chunk's own links, not the links other chunks made to it.
+    let home = tempfile::tempdir().unwrap();
+    let keeper = put(home.path(), "the keeper chunk");
+    let gone = put(home.path(), "words that will be forgotten");
+    let l = run(home.path(), &["link", &keeper, "Related", &gone]);
+    assert!(l.status.success(), "{}", err(&l));
+    let line = format!("{keeper} --Related--> {gone}");
+    assert_eq!(out(&run(home.path(), &["links", &keeper])).trim(), line);
+    assert!(run(home.path(), &["forget", &gone]).status.success());
+
+    // The link is still listed, from either end's survivor.
+    assert_eq!(out(&run(home.path(), &["links", &keeper])).trim(), line);
+    // The export has no content of the forgotten chunk, but the link names its id.
+    let dump = export(home.path());
+    assert!(!dump.contains("words that will be forgotten"), "{dump}");
+    let link_lines: Vec<&str> = dump.lines().filter(|l| l.contains(&gone)).collect();
+    assert_eq!(link_lines.len(), 1, "{dump}");
+    assert!(link_lines[0].contains("\"type\":\"link\""), "{dump}");
+
+    // Importing that file elsewhere brings the keeper and skips the link: its target is not there.
+    let file = home.path().join("dump.jsonl");
+    std::fs::write(&file, &dump).unwrap();
+    let other = tempfile::tempdir().unwrap();
+    let imp = run(other.path(), &["import", file.to_str().unwrap()]);
+    assert!(imp.status.success(), "{}", err(&imp));
+    assert!(
+        err(&imp).contains("imported 1 chunks (1 versions), 0 links; skipped 1"),
+        "{}{}",
+        out(&imp),
+        err(&imp)
+    );
+    assert!(
+        out(&run(other.path(), &["links", &keeper]))
+            .trim()
+            .is_empty()
+    );
+}
+
+#[test]
 fn an_import_record_whose_id_does_not_match_its_content_is_refused() {
     let home = tempfile::tempdir().unwrap();
     let file = home.path().join("lie.jsonl");
