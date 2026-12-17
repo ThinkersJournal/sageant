@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Tests and docs only, no behaviour change: a test that a second-header remote-link record must carry `yes` or `failed` (a mutation run found nothing checked it), and `docs/MUTATION.md` run 25.
+
 ## 0.5.4 - 2026-12-17 (allocated by pm-assist; additive: X4 verify_remote_link; one-way store format)
 
 - X4, stub verification (additive): a host that fetched a remote link's target can ask the store whether the stub matches it.
