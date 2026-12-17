@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1 - 2026-12-17
 
 - Tests and CI only, no behaviour change: a test keeps the dependency pins in the `sageant-trust` README in step with the crate version (the 0.5.0 README briefly said 0.4), and the CI portfolio check is repinned to coderipper v0.52.4.
 
