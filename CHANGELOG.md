@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.3 - 2026-12-17
+
+- CI: the `deny` job runs cargo-deny from the checksummed release binary of CodeRipper's composite action (no Docker Hub pull).
+
 ## 0.5.2 - 2026-12-17
 
 - Docs only, no behaviour change: `docs/MUTATION.md` run 24, a mutation run over the 0.5.0 forget code (7 mutants, 5 caught, 2 unviable, none missed).
