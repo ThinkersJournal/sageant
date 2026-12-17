@@ -298,3 +298,11 @@ Windows, `-j 2`, `--no-shuffle`, `--all-features`, `cargo mutants --workspace` o
 - Need a condition the tests cannot make here: `add.rs:64`, `:75`, `:80` (6 mutants: metadata unreadable mid-walk, a junction resolving outside, special file types), `:104` `-=` (a file resolving outside between walking and reading), `:113` (2 mutants: a read error on a file that opened); `maintain.rs:103` and `:106` (3 mutants: need an archive step that fails, so fault injection); `persistant lib.rs:646` the `erased` guard to `true` (differs only when a backend refuses a batch that has no erasing deletes, which neither backend nor the test hook produces).
 
 **Timeouts (7): the mutant makes the code never finish, so it is detected by the hang, not missed:** `sageant-mcp` `fit` at `lib.rs:250` (2: the binary search no longer narrows) and `PersistStore::list` at `lib.rs:1101` to `1104` (5: the regrouping loop no longer advances).
+
+## Run 24: forget and purge remove the links made to the chunk (main 6a00168, 0.5.1)
+
+Windows, `-j 2`, `--no-shuffle`, `--all-features`, `cargo mutants --workspace --in-diff <the src and crates changes of 0.5.0, tests excluded>` on `main` 6a00168, **a diff-scoped run, not a full one**. **7 mutants** (the baseline built in 191 s and passed in 132 s): **5 caught, 2 unviable, 0 missed, 0 timeouts**.
+
+Caught (5): `MemoryStore::remove_inbound_links` replaced with `()`, and its two operator mutants at `store.rs:275` (`!=` to `==`) and `:277` (delete `!`); `MemoryStore::purge` replaced with `Ok(())`; `PersistStore::removal_ops` replaced with `Ok(vec![])`. Unviable (2, they do not compile): `MemoryStore::forget` replaced with `Ok(Default::default())` and `PersistStore::removal_ops` replaced with `Ok(vec![Default::default()])`.
+
+Nothing left uncaught or untried in the changed code. A first attempt the same day produced no mutants at all: cargo-mutants refused the diff file because a docs-only change had landed in `exchange.rs` after the diff was made (`Diff content doesn't match source file`), so it was regenerated from the tree under test.
