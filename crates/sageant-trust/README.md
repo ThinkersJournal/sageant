@@ -19,8 +19,8 @@ snapshot, and `sageant trust <id>` shows one.
 
 ```toml
 [dependencies]
-sageant = "0.4"
-sageant-trust = "0.4"
+sageant = "0.5"
+sageant-trust = "0.5"
 epistemologicant-record = "0.0.8"   # only if you call derive_level: it takes a SourceRecord
 ```
 
