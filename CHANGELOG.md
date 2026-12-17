@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Docs only: `docs/DESIGN-MCP-HTTP.md`, a design note for how MCP over HTTP (ROADMAP row E, option B) would be built if a consumer asks. Nothing is built.
+
 ## 0.5.6 - 2026-12-17 (allocated by pm-assist; docs only, not breaking)
 
 - Docs only, no behaviour change: the README says what a `search` line shows (score, id, snippet) and what `get`, `history`, `list` and `search` do after a `forget`; the `sageant-trust` README says its blocks are function bodies and that a `Timestamp` wraps a `u64` in the caller's unit.
