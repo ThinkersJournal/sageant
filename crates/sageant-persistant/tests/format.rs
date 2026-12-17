@@ -5,7 +5,7 @@
 
 use persistant::registry::Endpoint;
 use sageant::{Error, NewChunk, Origin, Timestamp};
-use sageant_persistant::{BASE_FORMAT, PersistStore, STORE_FORMAT};
+use sageant_persistant::{BASE_FORMAT, PersistStore, VERIFIED_FORMAT};
 
 fn open(dir: &tempfile::TempDir) -> PersistStore {
     PersistStore::open("sqlite", &Endpoint::Path(dir.path().join("s.db"))).unwrap()
@@ -45,11 +45,11 @@ fn a_newer_marker_refuses_every_write_but_not_reads() {
     let dir = tempfile::tempdir().unwrap();
     let p = open(&dir);
     let id = p.put(new("a"), Timestamp(1)).unwrap().id;
-    let newer = (STORE_FORMAT + 1).to_string();
+    let newer = (VERIFIED_FORMAT + 1).to_string();
     p.put_raw_for_test("m/format", newer.as_bytes().to_vec());
     let refused = Error::StoreFormat {
-        found: STORE_FORMAT + 1,
-        supported: STORE_FORMAT,
+        found: VERIFIED_FORMAT + 1,
+        supported: VERIFIED_FORMAT,
     };
     assert_eq!(p.put(new("b"), Timestamp(2)).unwrap_err(), refused);
     assert_eq!(
@@ -83,7 +83,7 @@ fn a_marker_changed_between_the_check_and_the_write_is_caught() {
     let dir = tempfile::tempdir().unwrap();
     let p = open(&dir);
     p.put(new("a"), Timestamp(1)).unwrap();
-    let newer = (STORE_FORMAT + 1).to_string();
+    let newer = (VERIFIED_FORMAT + 1).to_string();
     let path = dir.path().join("s.db");
     p.set_format_hook_for_test(Box::new(move || {
         let other = PersistStore::open("sqlite", &Endpoint::Path(path.clone())).unwrap();
@@ -93,8 +93,8 @@ fn a_marker_changed_between_the_check_and_the_write_is_caught() {
     assert_eq!(
         r.unwrap_err(),
         Error::StoreFormat {
-            found: STORE_FORMAT + 1,
-            supported: STORE_FORMAT
+            found: VERIFIED_FORMAT + 1,
+            supported: VERIFIED_FORMAT
         }
     );
 }

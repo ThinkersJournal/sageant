@@ -14,13 +14,16 @@ use crate::share::Share;
 use crate::store::check_text;
 use crate::trust::TrustSnapshot;
 use crate::worth::{COMPONENT_NAMES, Component, Worth, WorthSnapshot};
-use crate::{Address, RemoteLink, Stub};
+use crate::{Address, RemoteLink, Stub, Verified};
 
 const CHUNK_HEADER: &str = "sageant-chunk/1\n";
 const LINK_HEADER: &str = "sageant-link/1\n";
 const AUDIT_HEADER: &str = "sageant-audit/1\n";
 const TOMBSTONE_HEADER: &str = "sageant-tombstone/1\n";
 const REMOTE_LINK_HEADER: &str = "sageant-remote-link/1\n";
+/// A remote link whose stub was checked (or failed a check) carries one more field, and this header. A link never
+/// checked keeps the first header, so a store that never verifies anything stays readable by a build that predates it.
+const REMOTE_LINK_HEADER_V2: &str = "sageant-remote-link/2\n";
 
 fn put_field(out: &mut Vec<u8>, name: &str, value: &[u8]) {
     out.extend_from_slice(name.as_bytes());
@@ -188,7 +191,12 @@ impl RemoteLink {
     /// The canonical stored form of this remote link. An absent stub is an empty label.
     #[must_use]
     pub fn encode(&self) -> Vec<u8> {
-        let mut out = REMOTE_LINK_HEADER.as_bytes().to_vec();
+        let header = if self.verified == Verified::No {
+            REMOTE_LINK_HEADER
+        } else {
+            REMOTE_LINK_HEADER_V2
+        };
+        let mut out = header.as_bytes().to_vec();
         put_field(&mut out, "from", self.from.as_str().as_bytes());
         put_field(
             &mut out,
@@ -212,6 +220,9 @@ impl RemoteLink {
             "created_at",
             self.created_at.0.to_string().as_bytes(),
         );
+        if self.verified != Verified::No {
+            put_field(&mut out, "verified", self.verified.name().as_bytes());
+        }
         out
     }
 
@@ -221,7 +232,12 @@ impl RemoteLink {
     /// `Corrupt` for anything that is not exactly what `encode` writes, or whose kind may not be remote.
     pub fn decode(bytes: &[u8]) -> Result<Self, Error> {
         let mut cur = Cursor { rest: bytes };
-        cur.header(REMOTE_LINK_HEADER)?;
+        let checked = bytes.starts_with(REMOTE_LINK_HEADER_V2.as_bytes());
+        cur.header(if checked {
+            REMOTE_LINK_HEADER_V2
+        } else {
+            REMOTE_LINK_HEADER
+        })?;
         let from = id(cur.field("from")?)?;
         let from_version: u32 = number(cur.field("from_version")?)?;
         let kind = LinkKind::parse(cur.field("kind")?).map_err(|_| Error::Corrupt("kind"))?;
@@ -237,6 +253,15 @@ impl RemoteLink {
             Some(Stub::new(label, snippet).map_err(|_| Error::Corrupt("stub"))?)
         };
         let created_at = Timestamp(number(cur.field("created_at")?)?);
+        // The second header always carries a mark, and never `no` (an unmarked link is written under the first).
+        let verified = if checked {
+            match Verified::parse(cur.field("verified")?) {
+                Ok(v) if v != Verified::No => v,
+                _ => return Err(Error::Corrupt("verified")),
+            }
+        } else {
+            Verified::No
+        };
         cur.finish()?;
         Ok(Self {
             from,
@@ -245,6 +270,7 @@ impl RemoteLink {
             target,
             stub,
             created_at,
+            verified,
         })
     }
 }

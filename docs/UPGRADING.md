@@ -19,10 +19,10 @@ and its independent count is the smaller one. `RefusalCase::Removed` stays in th
 
 **Export files** made by an older version, with such a link in them, import fine: the link is skipped when its target is not there.
 
-## Planned, not in 0.5.0: checking a remote stub
+## Checking a remote stub (the release after 0.5.1)
 
-A later release may let a store record that a remote link's stub was checked against fetched content (a `verified` mark on the stored
-remote link). The design: the record keeps its form and gains the mark only when it is set (header `sageant-remote-link/2`; an unmarked
-record stays `/1`), exports carry no mark and an import starts unmarked. **One way:** the first marked record raises the store format
-marker to 3, and a build that does not know `/2` refuses such a store, as a 0.4.5 build refuses one with shares or remote links. This is a
-plan, not a promise; the release that ships it will say so here.
+`verify_remote_link` (on `MemoryStore` and `PersistStore`) records whether a remote link's stub was checked against content a host fetched
+(a `verified` mark on the stored remote link). The record keeps its form and gains the mark only when it is set (header
+`sageant-remote-link/2`; an unmarked record stays `/1`), exports carry no mark and an import starts unmarked. **One way:** the first marked
+record raises the store format marker to 3 (`VERIFIED_FORMAT`), and a build that does not know `/2` refuses such a store, as a 0.4.5 build
+refuses one with shares or remote links. A store that never verifies anything is not changed, and there is nothing to do when upgrading.

@@ -15,7 +15,7 @@ use crate::model::{
     Chunk, ChunkId, ChunkRef, Confidence, Link, LinkKind, NewChunk, Origin, Status, Timestamp,
 };
 use crate::reader::{Filter, Reader};
-use crate::remote::{MAX_REMOTE_LINKS, RemoteLink, Stub};
+use crate::remote::{MAX_REMOTE_LINKS, RemoteLink, Stub, Verified};
 use crate::screen::SecretScreen;
 use crate::share::Share;
 use crate::trust::{TrustSnapshot, TrustStore};
@@ -947,6 +947,47 @@ impl MemoryStore {
             &format!("remote {}", kind.name()),
         );
         Ok(())
+    }
+
+    /// Record whether the stub of `from`'s link of `kind` to `target` matches content a host fetched from the other
+    /// graph: [`Verified::Yes`] when the SHA-256 of `content` equals the pin and the stub's snippet is in it,
+    /// [`Verified::Failed`] when either is not (the stub is kept as it was; it is stale). This store has no network:
+    /// the host fetches. The mark says the bytes matched, not that the graph is who the address claims. Checking again
+    /// replaces the earlier mark. Audited as a `note` with the reason `remote verify <kind>: <yes|failed>`, never the
+    /// stub or the content.
+    ///
+    /// # Errors
+    /// `Invalid("local address")` when `target` is in this graph; `NotFound` or `Forgotten` for the source, and
+    /// `NotFound` when there is no such link; `Invalid("unpinned link")` when the target has no pin;
+    /// `Invalid("hash algorithm")` when the pin's algorithm cannot be checked; `NotNormalised`.
+    pub fn verify_remote_link(
+        &mut self,
+        from: &ChunkId,
+        kind: LinkKind,
+        target: &Address,
+        content: &str,
+        at: Timestamp,
+    ) -> Result<Verified, Error> {
+        RemoteLink::check_kind(kind)?;
+        if target.is_local(&self.graph_id()) {
+            return Err(Error::Invalid("local address"));
+        }
+        self.get(from)?;
+        let list = self.remote_links.get_mut(from).ok_or(Error::NotFound)?;
+        let link = list
+            .iter_mut()
+            .find(|l| l.kind == kind && &l.target == target)
+            .ok_or(Error::NotFound)?;
+        let verified = link.check_fetched(content)?;
+        link.verified = verified;
+        self.record(
+            at,
+            Action::Note,
+            Some(from),
+            "",
+            &format!("remote verify {}: {}", kind.name(), verified.name()),
+        );
+        Ok(verified)
     }
 
     /// The remote links made from `id`, ordered by (kind, target).

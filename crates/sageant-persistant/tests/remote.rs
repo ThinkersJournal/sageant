@@ -7,7 +7,7 @@ use sageant::{
     Address, ChunkId, Error, GraphId, LinkKind, MAX_REMOTE_LINKS, NewChunk, Origin, Pin,
     SecretScreen, Stub, Timestamp,
 };
-use sageant_persistant::{BASE_FORMAT, PersistStore, STORE_FORMAT};
+use sageant_persistant::{BASE_FORMAT, PersistStore, STORE_FORMAT, VERIFIED_FORMAT};
 
 fn open(dir: &tempfile::TempDir) -> PersistStore {
     PersistStore::open("sqlite", &Endpoint::Path(dir.path().join("s.db"))).unwrap()
@@ -374,12 +374,12 @@ fn a_newer_marker_refuses_remote_links_and_a_corrupt_record_is_named() {
         b"junk".to_vec(),
     );
     assert_eq!(p.remote_links_from(&a), Err(Error::Corrupt("header")));
-    p.put_raw_for_test("m/format", (STORE_FORMAT + 1).to_string().into_bytes());
+    p.put_raw_for_test("m/format", (VERIFIED_FORMAT + 1).to_string().into_bytes());
     assert_eq!(
         p.link_remote(&a, LinkKind::Related, &t, None, Timestamp(3)),
         Err(Error::StoreFormat {
-            found: STORE_FORMAT + 1,
-            supported: STORE_FORMAT
+            found: VERIFIED_FORMAT + 1,
+            supported: VERIFIED_FORMAT
         })
     );
 }

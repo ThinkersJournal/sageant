@@ -47,7 +47,7 @@ pub use model::{
 #[cfg(feature = "nfc")]
 pub use nfc::{is_nfc, normalise_nfc};
 pub use reader::{Filter, Reader};
-pub use remote::{MAX_REMOTE_LINKS, RemoteLink, Stub};
+pub use remote::{MAX_REMOTE_LINKS, RemoteLink, Stub, Verified};
 pub use retrieve::{DefaultFuser, Fuser, Hit, Query, Reason, Retriever, order_hits};
 #[cfg(feature = "redactant")]
 pub use screen::RegisteredSecrets;

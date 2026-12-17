@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.4 - 2026-12-17 (allocated by pm-assist; additive: X4 verify_remote_link; one-way store format)
+
+- X4, stub verification (additive): a host that fetched a remote link's target can ask the store whether the stub matches it.
+  `MemoryStore::verify_remote_link` and `PersistStore::verify_remote_link` check that the SHA-256 of the fetched content equals the pin
+  and that the stub's snippet is in it, and record `Verified::Yes` or `Verified::Failed` (the stub is kept as it was; a failed check
+  leaves it stale). `RemoteLink::verified()` reads the mark (`Verified::No` until a check); a floating link, or a pin by an algorithm
+  this build cannot check, is refused rather than marked. **One way:** a marked link is stored under a second record header
+  (`sageant-remote-link/2`; an unmarked one keeps `/1`, so a store that never verifies anything is unchanged), and the first mark raises
+  the store-format marker to `VERIFIED_FORMAT` (3); a build that predates it refuses such a store. Exports carry no mark and an
+  import starts unmarked. `STORE_FORMAT` (2) is unchanged and is still what shares and remote links raise a store to; the check a build
+  makes at open now uses `VERIFIED_FORMAT`. No command-line command yet. The mark says the bytes matched, not that the graph is who the
+  address claims.
+  A store with a marked remote link needs sageant 0.5.4 or later to open.
+
 ## 0.5.3 - 2026-12-17
 
 - CI: the `deny` job runs cargo-deny from the checksummed release binary of CodeRipper's composite action (no Docker Hub pull).
