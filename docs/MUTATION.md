@@ -306,3 +306,13 @@ Windows, `-j 2`, `--no-shuffle`, `--all-features`, `cargo mutants --workspace --
 Caught (5): `MemoryStore::remove_inbound_links` replaced with `()`, and its two operator mutants at `store.rs:275` (`!=` to `==`) and `:277` (delete `!`); `MemoryStore::purge` replaced with `Ok(())`; `PersistStore::removal_ops` replaced with `Ok(vec![])`. Unviable (2, they do not compile): `MemoryStore::forget` replaced with `Ok(Default::default())` and `PersistStore::removal_ops` replaced with `Ok(vec![Default::default()])`.
 
 Nothing left uncaught or untried in the changed code. A first attempt the same day produced no mutants at all: cargo-mutants refused the diff file because a docs-only change had landed in `exchange.rs` after the diff was made (`Diff content doesn't match source file`), so it was regenerated from the tree under test.
+
+## Run 25: stub verification (X4), 0.5.4
+
+Windows, `-j 2`, `--no-shuffle`, `--all-features`. **First run, a diff-scoped run, not a full one:** `cargo mutants --workspace --in-diff <the .rs changes of the X4 PR>` on the PR's tree (`b9c09d7`, on main `6a00168`): **32 mutants: 21 caught, 8 unviable, 3 missed, 0 timeouts**.
+
+Missed (3, all `src/record.rs:259`, the check in `RemoteLink::decode` that a record under the second header carries `yes` or `failed`, never `no`): replace the match guard `v != Verified::No` with `true`, with `false`, and `!=` with `==`. No test had decoded a second-header record whose mark is `no`.
+
+Unviable (8, they do not compile): `RemoteLink::decode`, `Verified::parse`, `RemoteLink::with_verified`, `RemoteLink::check_fetched`, `RemoteLink::checked_against`, `RemoteLink::verified`, `MemoryStore::verify_remote_link` and `PersistStore::verify_remote_link`, each replaced with a `Default::default()` result.
+
+**Killed** by a new test, `a_second_header_record_must_carry_yes_or_failed` in `tests/remote_verify.rs` (a second-header record with the mark `no` or an unknown word is `Corrupt("verified")`, `failed` is accepted, and a first-header record may not carry a mark). **Rerun on `main` b972c6b** with `cargo mutants --file src/record.rs --re 'RemoteLink::decode'`: **6 mutants: 5 caught, 1 unviable, 0 missed**, the three earlier misses among the caught.

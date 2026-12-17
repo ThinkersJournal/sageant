@@ -216,3 +216,54 @@ fn the_mark_names_round_trip_and_unknown_names_are_refused() {
     }
     assert_eq!(Verified::parse("maybe"), Err(Error::Invalid("verified")));
 }
+
+/// A marked record is stored under the second header and its mark is `yes` or `failed`; the first header carries none.
+/// Found by a mutation run: nothing had yet tried a second-header record whose mark is `no`.
+#[test]
+fn a_second_header_record_must_carry_yes_or_failed() {
+    use sageant::RemoteLink;
+    let t = pinned(THEIRS);
+    let link = RemoteLink::new(
+        ChunkId::parse(&"01".repeat(32)).unwrap(),
+        1,
+        LinkKind::Cites,
+        t,
+        None,
+        Timestamp(1),
+    );
+    let marked = link.checked_against(THEIRS).unwrap();
+    assert_eq!(marked.verified(), Verified::Yes);
+    let good = String::from_utf8(marked.encode()).unwrap();
+    assert!(good.starts_with("sageant-remote-link/2\n"));
+    assert_eq!(RemoteLink::decode(good.as_bytes()), Ok(marked));
+    for (old, new, why) in [
+        ("verified 3\nyes\n", "verified 2\nno\n", "no"),
+        ("verified 3\nyes\n", "verified 5\nmaybe\n", "unknown"),
+        (
+            "verified 3\nyes\n",
+            "verified 6\nfailed\n",
+            "failed is allowed",
+        ),
+    ] {
+        assert_eq!(good.matches(old).count(), 1, "{why}: anchor");
+        let bad = good.replace(old, new);
+        let got = RemoteLink::decode(bad.as_bytes());
+        if why == "failed is allowed" {
+            assert_eq!(got.unwrap().verified(), Verified::Failed);
+        } else {
+            assert_eq!(got, Err(Error::Corrupt("verified")), "{why}");
+        }
+    }
+    // A first-header record may not carry a mark at all.
+    let first = RemoteLink::new(
+        ChunkId::parse(&"01".repeat(32)).unwrap(),
+        1,
+        LinkKind::Cites,
+        pinned(THEIRS),
+        None,
+        Timestamp(1),
+    );
+    let plain = String::from_utf8(first.encode()).unwrap();
+    let with_mark = format!("{plain}verified 3\nyes\n");
+    assert!(RemoteLink::decode(with_mark.as_bytes()).is_err());
+}
