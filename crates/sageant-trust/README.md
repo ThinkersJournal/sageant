@@ -89,9 +89,10 @@ assert!(mapped.supporters().is_empty());
 assert_eq!(mapped.refusals()[0].case(), RefusalCase::MissingSource);
 ```
 
-**A forgotten source leaves no trace in the claim.** Forgetting a chunk removes the links made to it (before 0.5.0 they stayed and the
-mapper reported them as `RefusalCase::Removed`), so a claim that lost evidence that way just has less of it and says nothing about
-what went; its independent count is the smaller one. `RefusalCase::Removed` is still in the API for stores that can report a removed target.
+**A forgotten source leaves no trace in the claim.** From 0.5.0, forgetting a chunk removes the links made to it, so a claim that lost
+evidence that way just has less of it and says nothing about what went; its independent count is the smaller one. Only links removed at
+forget time are gone: a store that forgot a chunk under 0.4 or earlier still holds the links made to it, and the mapper still reports those as
+`RefusalCase::Removed`.
 
 ```rust
 use sageant::{LinkKind, MemoryStore, NewChunk, Origin, Timestamp};

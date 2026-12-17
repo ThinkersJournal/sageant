@@ -53,7 +53,7 @@ score, if a retriever wants one, is derived (basis points, never a float in stor
 chunk starts `Unconfirmed` ("new with one strike"). State changes append an event, they do not edit the chunk.
 
 **D7. Links.** Typed: `part-of, supersedes (implicit), derived-from, cites, related, corroborated-by, contradicted-by`.
-Links belong to the source version and are append-only; target removal (forget/purge) removes the links made to the target (0.5.0; before that they read
+Links belong to the source version and are append-only; target removal (forget/purge) removes the links made to the target (from 0.5.0; links to a target removed under 0.4 or earlier still read
 `TargetRemoved`), never leaving a dangling id. A parent chunk plus `part-of` children covers documents and dictionaries.
 Option: allow cycles in `related`? Recommend yes for `related`, refuse cycles in `part-of` and `derived-from`
 (checked on write, tested).
