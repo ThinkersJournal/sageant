@@ -24,6 +24,8 @@ sageant-trust = "0.5"
 epistemologicant-record = "0.0.8"   # only if you call derive_level: it takes a SourceRecord
 ```
 
+The Rust blocks below are function bodies: paste one into `fn main() { ... }` or a test. A `Timestamp` wraps a `u64` in a unit you choose (the store only orders by it); the examples use 1, 2, 3 as ticks.
+
 ## Map a claim
 
 ```rust
