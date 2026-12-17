@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.4 - 2026-12-17 (allocated by pm-assist; additive: X4 verify_remote_link; one-way store format)
 
 - X4, stub verification (additive): a host that fetched a remote link's target can ask the store whether the stub matches it.
   `MemoryStore::verify_remote_link` and `PersistStore::verify_remote_link` check that the SHA-256 of the fetched content equals the pin
@@ -13,6 +13,10 @@
   makes at open now uses `VERIFIED_FORMAT`. No command-line command yet. The mark says the bytes matched, not that the graph is who the
   address claims.
   A store with a marked remote link needs sageant 0.5.4 or later to open.
+
+## 0.5.3 - 2026-12-17
+
+- CI: the `deny` job runs cargo-deny from the checksummed release binary of CodeRipper's composite action (no Docker Hub pull).
 
 ## 0.5.2 - 2026-12-17
 
