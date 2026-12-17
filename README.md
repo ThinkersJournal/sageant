@@ -18,7 +18,7 @@ That puts a `sageant` program on your path. There is no setup step; the first co
 
 ```
 sageant put "Owls hunt at night and see well in the dark"     # prints the new chunk's id, then where it was stored
-sageant search owls
+sageant search owls                                           # one line per hit: score, id, a snippet (higher scores match better; compare them within one search only)
 sageant get 0a02                                              # an id prefix is enough if it is unique
 sageant add ~/notes                                           # put a folder of .txt and .md files (never reads outside it)
 sageant list
@@ -53,6 +53,9 @@ them all.
   and no MCP tool can do it.
 
 A note on what is shared: `forget` and `purge` act on this store only. Anything you have exported, copied or shared outside it, and anything shared publicly, should be assumed to stay known; anything shared publicly should be assumed to remain among public knowledge forever. What has been communicated cannot be stopped from circulating, and sageant does not try to engineer around that. Today data leave a store through `export`, the commands that print it and the MCP tools you grant; sageant has no public sharing.
+
+After a `forget`, `sageant get <id>` and `sageant history <id>` answer "that chunk was forgotten (it is unretrievable)", and `list` and `search` no longer show it: the tombstone is what makes
+that answer possible, and it holds no text.
 
 ## Keeping within a budget
 
