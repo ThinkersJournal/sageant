@@ -35,7 +35,7 @@ fn pinned(content: &str) -> Address {
 }
 
 fn linked(p: &PersistStore, target: &Address, snippet: &str) -> ChunkId {
-    let a = put(p, "mine");
+    let a = put(p, &format!("mine, citing {snippet}"));
     let stub = Stub::new("Owls", snippet).unwrap();
     p.link_remote(&a, LinkKind::Cites, target, Some(stub), Timestamp(2))
         .unwrap();
