@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Tests and CI only, no behaviour change: a test keeps the dependency pins in the `sageant-trust` README in step with the crate version (the 0.5.0 README briefly said 0.4), and the CI portfolio check is repinned to coderipper v0.52.4.
+
 ## 0.5.0 - 2026-12-16
 
 - **Breaking (pre-1.0): forget now removes links to the chunk.** Before, a link another chunk had made to a forgotten or purged chunk stayed
