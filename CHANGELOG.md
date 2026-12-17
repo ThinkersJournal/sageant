@@ -12,6 +12,11 @@
   import starts unmarked. `STORE_FORMAT` (2) is unchanged and is still what shares and remote links raise a store to; the check a build
   makes at open now uses `VERIFIED_FORMAT`. No command-line command yet. The mark says the bytes matched, not that the graph is who the
   address claims.
+  A store with a marked remote link needs sageant 0.5.4 or later to open.
+
+## 0.5.2 - 2026-12-17
+
+- Docs only, no behaviour change: `docs/MUTATION.md` run 24, a mutation run over the 0.5.0 forget code (7 mutants, 5 caught, 2 unviable, none missed).
 
 ## 0.5.1 - 2026-12-17
 
