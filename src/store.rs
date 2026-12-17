@@ -228,7 +228,7 @@ impl MemoryStore {
     }
 
     /// Remove a chunk's content (every version), its source, its hash and its outgoing links, leaving a minimal
-    /// tombstone. Links pointing at it are removed too (a forgotten chunk keeps no relations; an import skips a link
+    /// tombstone. Links pointing at it are removed too, as of 0.5.0 (a forgotten chunk keeps no relations; an import skips a link
     /// whose target is missing, so a file made before still imports); chunks derived from it are flagged for review.
     ///
     /// # Errors
