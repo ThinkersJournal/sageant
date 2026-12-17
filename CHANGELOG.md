@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2 - 2026-12-17
+
+- Docs only, no behaviour change: `docs/MUTATION.md` run 24, a mutation run over the 0.5.0 forget code (7 mutants, 5 caught, 2 unviable, none missed).
+
 ## 0.5.1 - 2026-12-17
 
 - Tests and CI only, no behaviour change: a test keeps the dependency pins in the `sageant-trust` README in step with the crate version (the 0.5.0 README briefly said 0.4), and the CI portfolio check is repinned to coderipper v0.52.4.
