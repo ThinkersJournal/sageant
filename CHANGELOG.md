@@ -3,11 +3,13 @@
 ## 0.5.0 - 2026-12-16
 
 - **Breaking (pre-1.0): forget now removes links to the chunk.** Before, a link another chunk had made to a forgotten or purged chunk stayed
-  (`sageant links` listed it, an export kept it naming the forgotten id); now `forget` and `purge` remove it, so a forgotten chunk keeps no
-  relations. Chunks derived from it are still flagged for review, as before. An export file made earlier that still has such a link imports
-  fine: the link is skipped because its target is not there. `sageant-trust` no longer reports `RefusalCase::Removed` for sageant stores (the
-  link is gone, so the claim just has less evidence and its independent count is the smaller one); the variant stays in the API. README,
-  rustdoc, `export` help and the design notes say the new behaviour.
+  (`sageant links` listed it, an export kept it naming the forgotten id); now `forget` and `purge` remove it when they run, so a chunk forgotten
+  from this version on keeps no relations. Chunks derived from it are still flagged for review, as before. **Only at forget time:** a store that
+  forgot a chunk under 0.4 or earlier still holds the links made to it, and for those links nothing changes: `sageant links` still lists them, an
+  export still writes them naming the forgotten id, and `sageant-trust` still reports `RefusalCase::Removed` for them. For a chunk forgotten from
+  this version on, `sageant-trust` reports nothing for it (the link is gone, so the claim just has less evidence and its independent count is the
+  smaller one); the variant stays in the API. An export file made earlier that still has such a link imports fine: the link is skipped because its
+  target is not there. `docs/UPGRADING.md` says what to expect; README and rustdoc say the same.
 
 ## 0.4.20 - 2026-12-16
 

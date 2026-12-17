@@ -22,9 +22,9 @@ several minutes (about seven on one Windows machine).
 
 `purge` needs you at a terminal to type a confirmation. `forget` either erases the chunk from the store files or only
 makes it unretrievable, depending on the storage backend: `sageant info` says which, and the table in the main README
-(<https://github.com/ThinkersJournal/sageant#removing-things>) is the single source. `forget` removes the chunk and every
-link to or from it, so `sageant links` on the other chunks no longer lists them and an export made afterwards has none.
-That is how it behaves today, not a promise.
+(<https://github.com/ThinkersJournal/sageant#removing-things>) is the single source. From 0.5.0 `forget` removes the chunk and every
+link to or from it, so `sageant links` on the other chunks no longer lists them and an export made afterwards has none for it.
+A chunk forgotten under 0.4 or earlier keeps the links made to it before the upgrade. That is how it behaves today, not a promise.
 
 For an AI client: `sageant serve --allow-write notes` speaks MCP on standard input and output, read-only unless you name
 collections it may write to. It is meant to be started by an MCP client: run by hand with no client it exits at once with
