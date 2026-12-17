@@ -303,6 +303,57 @@ Windows, `-j 2`, `--no-shuffle`, `--all-features`, `cargo mutants --workspace` o
 
 Windows, `-j 2`, `--no-shuffle`, `--all-features`, `cargo mutants --workspace --in-diff <the src and crates changes of 0.5.0, tests excluded>` on `main` 6a00168, **a diff-scoped run, not a full one**. **7 mutants** (the baseline built in 191 s and passed in 132 s): **5 caught, 2 unviable, 0 missed, 0 timeouts**.
 
+Caught (5): `MemoryStore::remove_inbound_links` replaced with `()`, and its two operator mutants at `store.rs:275` (`!=` to `==`) and `:277` (delete `!`); `MemoryStore::purge` replaced with `Ok(())`; `PersistStore::removal_ops` replaced with `Ok(vec![])`. Unviable (2, they do not compile): `MemoryStore::forget` replaced with `Ok(Default::default())` and `PersistStore::removal_ops` replaced with `Ok(vec![Default::default()])`.
+
+Nothing left uncaught or untried.
+
+## Run 16: X3 stored records (0.4.9)
+
+Windows, `-j 2`, `--no-shuffle`, `--all-features`, `-p sageant -p sageant-persistant -p sageant-trust`, functions matching `trust` (case-insensitive) only, **not a full run**. First run: 150 mutants (including the 0.4.7 levels code, already covered by run 15); the 8 misses in this release were the reason-count boundary in `TrustSnapshot::decode`, the `contradictors` and `reasons` accessors and the two `PersistStore` trait methods. Killed by a 16-reason round trip, a snapshot with three contradictions and sixteen reasons, and a test that goes through the trait. Rerun over `sageant` and `sageant-persistant`: 49 mutants, 42 caught, 7 unviable, 0 missed. Nothing left uncaught or untried.
+
+## Run 17: X3 display, the CLI `trust` command
+
+Windows, `-j 2`, `--no-shuffle`, `-p sageant-cli`, file `crates/sageant-cli/src/app.rs`, functions matching `trust` or `get` only, **not a full run**. 6 mutants: 6 caught, 0 missed, 0 unviable, 0 timeouts. Tests: `crates/sageant-cli/tests/cli.rs` (the four `trust` tests).
+
+## Run 18: X5 sharing
+
+Windows, `-j 2`, `--no-shuffle`, `--all-features`, `-p sageant -p sageant-persistant -p sageant-cli`, functions matching `share` (case-insensitive) only, **not a full run**. First run: 54 mutants, the 6 misses all in `Share::encode` and `Share::decode` (the core crate's tests never read a stored share, only the persistent crate's did, and each package's mutants run only its own tests). Killed by a core round-trip test with a pinned and a floating share, an empty collection, a pin of 0, a changed header, trailing bytes and a non-canonical time. Rerun of `Share::` over `sageant`: 16 mutants, 13 caught, 3 unviable, 0 missed. Nothing left uncaught or untried.
+
+## Run 19: `sageant search --collection` (X5)
+
+Windows, `-j 2`, `--no-shuffle`, `--all-features`, `-p sageant-cli`, lines of `search` only, **not a full run**. 10 mutants: 7 caught, 3 missed, all in the older "index is empty but the store is not" guard at the top of `search` (not the new code), which no test reached because `App::open` already rebuilds a missing index. Killed 2 of the 3 with a test that gives a store a populated store file and an empty index file (and a store with nothing in it). Rerun of that line: 4 mutants, 3 caught, 1 missed. **Not killed, equivalent:** `&&` to `||` makes the guard rebuild the index whenever the store is non-empty, not only when the index is empty; a rebuild is idempotent, so output is identical and only the cost differs. Separately, the first (cut-off) run showed one miss in `utc` (`/` to `%`, `app.rs` line 691), in the older history-time code, not touched here.
+
+## Run 20: `unlink_remote` (X4)
+
+Windows, `-j 2`, `--no-shuffle`, `--all-features`, `-p sageant-persistant`, functions matching `unlink_remote` only, **not a full run**. cargo-mutants found 1 mutant (the whole body replaced by `Ok(())`), caught. The function has no operators of its own for it to mutate; its guards (local address, missing link, forgotten source, audit text, both deletes) are pinned by the three tests in `tests/unlink_remote.rs`, and removing the reverse-record delete by hand fails one of them.
+
+## Run 21: export version 2 and shares (X5)
+
+Windows, `-j 2`, `--no-shuffle`, `--all-features`, `-p sageant-cli`, file `crates/sageant-cli/src/app/exchange.rs` only, **not a full run**. 58 mutants: 53 caught, 3 unviable, 2 missed, both `+=` on the skipped counter for a share that is already there. Killed by asserting the exact skipped count (3: two chunk versions and the share) on re-import. Rerun of that line: 3 mutants, 3 caught. Nothing left uncaught or untried in this file.
+
+## Run 22: remote links in export and import (X4)
+
+Windows, `-j 2`, `--no-shuffle`, `--all-features`, `-p sageant-cli`, file `crates/sageant-cli/src/app/exchange.rs` only, **not a full run**. 69 mutants: 66 caught, 3 unviable, 0 missed. Nothing left uncaught or untried in this file.
+
+## Run 23: the first full-workspace run (main 62c9456, 0.4.15)
+
+Windows, `-j 2`, `--no-shuffle`, `--all-features`, `cargo mutants --workspace` over every crate, **a full run**: **1628 mutants** (listed first with `--list`), took 3 h. **1344 caught, 234 unviable, 43 missed, 7 timeouts** (1344 + 234 + 43 + 7 = 1628). Several `#[cfg(unix)]` tests did not run on this host, so a miss may be killed on Linux CI; that is not claimed.
+
+**Killed (20 of the 43), by new tests, each seen failing under its own mutant by re-running cargo-mutants on the functions concerned (`Action::parse`/`MemoryStore::purge`: 21 mutants, 20 caught, 1 unviable; `parse_budget`: 5 of 5 caught; `utc`/`list`/`add`: 94 mutants, 89 caught, 4 missed, 1 unviable):**
+`lifecycle.rs:274` the `"unlink"` arm of `Action::parse` (the audit-name round trip now lists Share, Unshare and Unlink); `store.rs:285` the trust cleanup in `MemoryStore::purge` (a test purges a live chunk and checks another chunk's snapshots stay); `app.rs:611` the archived-share check in `list`; fourteen mutants in `utc` (`app.rs:707` to `712`), by 17 instants computed independently with Python, including leap days and month and year boundaries; `add.rs:145` two mutants (a file whose text is not NFC counts as unreadable); `decay.rs:30` `parse_budget` accepting 0 (a stored budget of 0 is corrupt).
+
+**Not reproduced on the rerun:** `add.rs:104` `+= to *=` was not reported missed (the group had 1 unviable; I did not find out which).
+
+**Not killed (22), with the reason:**
+- Same behaviour as the original, so no test can tell them apart: `sha256.rs:31` and `:38` (3 mutants: `^` to `|` on the choose and majority functions, whose bits are disjoint or whose OR is the majority); `sageant-mcp` `Grants::read_only` to `Default::default()` (it is `default()`); `app.rs:634` `&&` to `||` in the empty-index guard (the rebuild is idempotent); `app.rs:278` removing `!` in `App::open` (`search` rebuilds a missing index itself); `sageant-mcp` `fit` at `lib.rs:249` (2 mutants: a larger search range that no probe reaches, because the whole text is known not to fit); `app.rs:700` `utc` fallback `unwrap_or(i64::MAX / 2)` (unreachable: a `u64` of seconds over 86 400 always fits).
+- Need a condition the tests cannot make here: `add.rs:64`, `:75`, `:80` (6 mutants: metadata unreadable mid-walk, a junction resolving outside, special file types), `:104` `-=` (a file resolving outside between walking and reading), `:113` (2 mutants: a read error on a file that opened); `maintain.rs:103` and `:106` (3 mutants: need an archive step that fails, so fault injection); `persistant lib.rs:646` the `erased` guard to `true` (differs only when a backend refuses a batch that has no erasing deletes, which neither backend nor the test hook produces).
+
+**Timeouts (7): the mutant makes the code never finish, so it is detected by the hang, not missed:** `sageant-mcp` `fit` at `lib.rs:250` (2: the binary search no longer narrows) and `PersistStore::list` at `lib.rs:1101` to `1104` (5: the regrouping loop no longer advances).
+
+## Run 24: forget and purge remove the links made to the chunk (main 6a00168, 0.5.1)
+
+Windows, `-j 2`, `--no-shuffle`, `--all-features`, `cargo mutants --workspace --in-diff <the src and crates changes of 0.5.0, tests excluded>` on `main` 6a00168, **a diff-scoped run, not a full one**. **7 mutants** (the baseline built in 191 s and passed in 132 s): **5 caught, 2 unviable, 0 missed, 0 timeouts**.
+
 Caught: `MemoryStore::remove_inbound_links` replaced with `()`, and its two operator mutants at `store.rs:275` (`!=` to `==`) and `:277` (delete `!`); `MemoryStore::purge` replaced with `Ok(())`; `MemoryStore::forget` replaced with `Ok(Default::default())`. The new persistent branch is covered too: `PersistStore::removal_ops` replaced with `Ok(vec![])` was caught, and `Ok(vec![Default::default()])` was unviable (it does not compile), as was the second `Default` mutant of `forget`.
 
 Nothing left uncaught or untried in the changed code. A first attempt the same day produced no mutants at all: cargo-mutants refused the diff file because a docs-only change had landed in `exchange.rs` after the diff was made (`Diff content doesn't match source file`), so it was regenerated from the tree under test.
