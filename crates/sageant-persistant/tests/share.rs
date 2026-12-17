@@ -4,7 +4,7 @@
 
 use persistant::registry::Endpoint;
 use sageant::{Action, ChunkId, Error, NewChunk, Origin, Timestamp};
-use sageant_persistant::{BASE_FORMAT, PersistStore, STORE_FORMAT};
+use sageant_persistant::{BASE_FORMAT, PersistStore, STORE_FORMAT, VERIFIED_FORMAT};
 
 fn open(dir: &tempfile::TempDir) -> PersistStore {
     PersistStore::open("sqlite", &Endpoint::Path(dir.path().join("s.db"))).unwrap()
@@ -188,12 +188,12 @@ fn a_newer_marker_refuses_shares_and_corrupt_or_misfiled_records_are_named() {
     assert_eq!(p.shares_in("team"), Err(Error::Corrupt("header")));
     // A record filed under another collection's key is named.
     p.unshare("team", &mine, Timestamp(6)).ok();
-    p.put_raw_for_test("m/format", (STORE_FORMAT + 1).to_string().into_bytes());
+    p.put_raw_for_test("m/format", (VERIFIED_FORMAT + 1).to_string().into_bytes());
     assert_eq!(
         p.share("team", &mine, None, Timestamp(7)),
         Err(Error::StoreFormat {
-            found: STORE_FORMAT + 1,
-            supported: STORE_FORMAT
+            found: VERIFIED_FORMAT + 1,
+            supported: VERIFIED_FORMAT
         })
     );
 }

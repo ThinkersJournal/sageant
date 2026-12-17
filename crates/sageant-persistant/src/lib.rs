@@ -35,8 +35,8 @@ use sageant::{
     Action, Actor, Address, AuditEvent, Chunk, ChunkId, ChunkRef, Confidence, Error, Filter,
     GraphId, Link, LinkKind, LinkTarget, MAX_REMOTE_LINKS, NewChunk, Origin, PersonAuthority,
     RemoteLink, Removed, SecretOverride, SecretScreen, Share, Status, Stub, Timestamp, Tombstone,
-    TrustSnapshot, TrustStore, WORTH_MODEL, Worth, WorthSnapshot, WorthStore, Writer, closes_cycle,
-    derive_confidence,
+    TrustSnapshot, TrustStore, Verified, WORTH_MODEL, Worth, WorthSnapshot, WorthStore, Writer,
+    closes_cycle, derive_confidence,
 };
 
 pub(crate) const SCAN_PAGE: usize = 256;
@@ -123,10 +123,13 @@ const GRAPH_KEY: &str = "m/graph";
 /// The format a store is marked with on its first write: "the marker exists". A store from before the marker is format
 /// 0 and is marked on its first write.
 pub const BASE_FORMAT: u32 = 1;
-/// The newest store format this build writes. A build refuses to write to a store whose marker is higher (or not a
-/// number); reading is unaffected. A store is raised to this only when its first link to another graph is made (format 2
-/// adds the `x/` and `y/` records), so a store that never uses one stays readable and writable by a 0.4.5 build.
+/// The format a store is raised to when its first share or link to another graph is made (format 2 adds the `s/`,
+/// `x/` and `y/` records), so a store that never uses one stays readable and writable by a 0.4.5 build.
 pub const STORE_FORMAT: u32 = 2;
+/// The newest store format this build writes. A build refuses to write to a store whose marker is higher (or not a
+/// number); reading is unaffected. A store is raised to this only when a remote link's stub is first marked checked
+/// (format 3 adds the second remote-link record header), one way: a build that predates it refuses such a store.
+pub const VERIFIED_FORMAT: u32 = 3;
 /// Tries at a write whose only failed precondition was a change to the marker.
 const FORMAT_RETRIES: usize = 4;
 
@@ -482,10 +485,10 @@ impl PersistStore {
                     .ok_or(Error::Corrupt("store format"))?,
             ),
         };
-        if let Some(found) = found.filter(|f| *f > STORE_FORMAT) {
+        if let Some(found) = found.filter(|f| *f > VERIFIED_FORMAT) {
             return Err(Error::StoreFormat {
                 found,
-                supported: STORE_FORMAT,
+                supported: VERIFIED_FORMAT,
             });
         }
         let hook = self
@@ -1428,6 +1431,73 @@ impl PersistStore {
             return Ok(());
         }
         Err(Error::NotFound)
+    }
+
+    /// Record whether the stub of `from`'s link of `kind` to `target` matches content a host fetched from the other
+    /// graph: [`Verified::Yes`] when the SHA-256 of `content` equals the pin and the stub's snippet is in it,
+    /// [`Verified::Failed`] when either is not (the stub is kept as it was; it is stale). No network here: the host
+    /// fetches. The mark says the bytes matched, not that the graph is who the address claims; checking again
+    /// replaces the earlier mark. The first mark raises the store-format marker to [`VERIFIED_FORMAT`], **one way**:
+    /// the record is written under a second header, and a build that predates it refuses the store. Exports carry no
+    /// mark and an import starts unmarked. Audited as a `note` with the reason `remote verify <kind>: <yes|failed>`,
+    /// never the stub or the content.
+    ///
+    /// # Errors
+    /// `Invalid("local address")` when `target` is in this graph; `NotFound` or `Forgotten` for the source, and
+    /// `NotFound` when there is no such link; `Invalid("unpinned link")` when the target has no pin;
+    /// `Invalid("hash algorithm")` when the pin's algorithm cannot be checked; `NotNormalised`; `StoreFormat`,
+    /// `Corrupt` or `Backend`.
+    pub fn verify_remote_link(
+        &self,
+        from: &ChunkId,
+        kind: LinkKind,
+        target: &Address,
+        content: &str,
+        at: Timestamp,
+    ) -> Result<Verified, Error> {
+        RemoteLink::check_kind(kind)?;
+        if target.is_local(&self.graph_id()?) {
+            return Err(Error::Invalid("local address"));
+        }
+        self.get(from)?;
+        let (graph, chunk) = (target.graph(), target.chunk());
+        let forward = remote_key(from, kind, graph, chunk);
+        for _ in 0..FORMAT_RETRIES {
+            let Some(seen) = self.read(&forward)? else {
+                return Err(Error::NotFound);
+            };
+            let checked = RemoteLink::decode(&seen)?.checked_against(content)?;
+            let verified = checked.verified();
+            self.raise_format(VERIFIED_FORMAT)?;
+            let marked = checked.encode();
+            let event = AuditEvent::new(
+                at,
+                Action::Note,
+                Some(from.clone()),
+                &self.who(""),
+                &format!("remote verify {}: {}", kind.name(), verified.name()),
+            );
+            let ops = [
+                BatchOp::Require {
+                    key: forward.clone(),
+                    expected: Some(seen),
+                },
+                BatchOp::Put {
+                    key: forward.clone(),
+                    value: marked.clone(),
+                    ttl: NO_TTL,
+                },
+                BatchOp::Put {
+                    key: remote_reverse_key(from, kind, graph, chunk),
+                    value: marked,
+                    ttl: NO_TTL,
+                },
+            ];
+            if self.apply(&ops, &[event])? {
+                return Ok(verified);
+            }
+        }
+        Err(Error::Backend("verify contention".to_owned()))
     }
 
     /// The links `id` has to chunks in other graphs, ordered by (kind, target). Stubs are untrusted text.
