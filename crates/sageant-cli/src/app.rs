@@ -321,6 +321,11 @@ impl App {
                     .map(|r| &r.id)
                     .collect::<std::collections::BTreeSet<_>>()
                     .len();
+                if n == 0 {
+                    return Err(fail(format!(
+                        "no chunk starts with {text:?}: the store holds no chunks yet"
+                    )));
+                }
                 Err(fail(format!(
                     "no chunk starts with {text:?} ({n} chunks exist; `sageant list` shows them)"
                 )))
@@ -885,6 +890,19 @@ mod tests {
         )
         .unwrap();
         (dir, app, r.id)
+    }
+
+    #[test]
+    fn an_unmatched_prefix_names_an_empty_store_and_a_stocked_one_differently() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = App::open(dir.path()).unwrap();
+        let e = app.resolve("abcd").unwrap_err();
+        assert!(e.message.contains("holds no chunks yet"), "{}", e.message);
+        assert!(!e.message.contains("0 chunks exist"), "{}", e.message);
+
+        let (_dir, app, _id) = app_with_one_chunk();
+        let e = app.resolve("zzzz").unwrap_err();
+        assert!(e.message.contains("1 chunks exist"), "{}", e.message);
     }
 
     #[test]
