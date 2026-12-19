@@ -26,8 +26,8 @@ Every request passes these in order; a refusal at one layer never reaches the ne
 3. **Size, concurrency and time limits:** a maximum request body, a concurrency cap and a per-request timeout (T6).
 4. **Authentication:** `Authorization: Bearer <token>`; a missing or unknown token is refused with 401 and a body that says nothing
    about why (T1, T13). Tokens are compared in constant time against stored hashes.
-5. **Rate limit and `put` quota,** per token (T6), kept in memory and reset on restart (a restart is a reason to start with a
-   full quota being acceptable for a loopback service; a persistent counter is a later change if wanted).
+5. **Rate limit and `put` quota,** per token (T6), kept in memory, so a restart starts every token with a full quota. That is acceptable for a loopback
+   service; a persistent counter is a later change if wanted.
 6. **MCP handling:** a `Tools` built per token, from that token's grants (section 3), then the existing tool code.
 
 The server is stateless where the library allows (T14); if it cannot be, a session id is random and bound to the token that opened
