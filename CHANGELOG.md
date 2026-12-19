@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.7 - 2026-12-19 (allocated by pm-assist; docs only, not breaking)
 
 - Docs only: `docs/PROPOSAL-MCP-CROSS-GRAPH.md`, a proposal (nothing built, under the mcpant hold) for what `sageant-mcp` could show of remote links, stubs, the verified mark, trust levels and shares.
 
