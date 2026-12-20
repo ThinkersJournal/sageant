@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Breaking:** `sageant import` leaves a forgotten id forgotten. A chunk with a tombstone in the store is skipped, and counted as skipped, whatever the file holds.
+
 ## 0.5.9 - 2026-12-20 (allocated by pm-assist; wording only, not breaking)
 
 - CLI wording only, no behaviour change: an id prefix that matches nothing in an empty store now says "the store holds no chunks yet" instead of "0 chunks exist"; the `forget` argument help says forgetting is one-way.
