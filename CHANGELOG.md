@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.9 - 2026-12-20 (allocated by pm-assist; wording only, not breaking)
+
+- CLI wording only, no behaviour change: an id prefix that matches nothing in an empty store now says "the store holds no chunks yet" instead of "0 chunks exist"; the `forget` argument help says forgetting is one-way.
+
 ## 0.5.8 - 2026-12-19 (allocated by pm-assist; docs only, not breaking)
 
 - Docs only: `docs/DESIGN-MCP-HTTP.md`, a design note for how MCP over HTTP (ROADMAP row E, option B) would be built if a consumer asks. Nothing is built.
