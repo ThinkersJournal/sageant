@@ -316,3 +316,9 @@ Missed (3, all `src/record.rs:259`, the check in `RemoteLink::decode` that a rec
 Unviable (8, they do not compile): `RemoteLink::decode`, `Verified::parse`, `RemoteLink::with_verified`, `RemoteLink::check_fetched`, `RemoteLink::checked_against`, `RemoteLink::verified`, `MemoryStore::verify_remote_link` and `PersistStore::verify_remote_link`, each replaced with a `Default::default()` result.
 
 **Killed** by a new test, `a_second_header_record_must_carry_yes_or_failed` in `tests/remote_verify.rs` (a second-header record with the mark `no` or an unknown word is `Corrupt("verified")`, `failed` is accepted, and a first-header record may not carry a mark). **Rerun on `main` b972c6b** with `cargo mutants --file src/record.rs --re 'RemoteLink::decode'`: **6 mutants: 5 caught, 1 unviable, 0 missed**, the three earlier misses among the caught.
+
+## Run 28: `import` skips ids that carry a tombstone (0.6.0)
+
+Windows, `-j 2`, `--no-shuffle`, `--all-features`. **A diff-scoped run, not a full one:** `cargo mutants -p sageant-cli --in-diff <the change to crates/sageant-cli/src/app/exchange.rs>` on `453263d` (the baseline built in 68 s and passed in 17 s). **3 mutants: 3 caught, 0 unviable, 0 missed, 0 timeouts.**
+
+Caught (3): `import` replaced by `Ok(Default::default())`; the skipped count's `+=` replaced by `-=` and by `*=`. The `if` that tests for a tombstone has no mutant of its own (cargo-mutants does not mutate a condition), so the test `import_keeps_a_forgotten_id_forgotten`, which was seen failing before the change and passing after it, is the check on it. A first attempt with a name filter found 1 mutant (1 caught) and is not counted.
