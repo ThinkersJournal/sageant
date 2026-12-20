@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Docs only: `docs/MUTATION.md` run 26, a mutation run over `App::resolve` (the id-prefix lookup, including the empty-store branch added in 0.5.9): 7 mutants, 5 caught, 2 unviable, 0 missed. Run 27 over everything changed in `src` since Run 23 (0.4.15 to 0.5.9): 63 mutants, 49 caught, 14 unviable, 0 missed.
+- Docs only: the `sageant-cli` README says what `put` prints, what a `search` line shows, the unit of `get`'s created time, why `trust` can read `unproven`, and lists the commands in the order `--help` does.
 
 ## 0.5.9 - 2026-12-20 (allocated by pm-assist; wording only, not breaking)
 
