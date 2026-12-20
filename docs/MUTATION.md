@@ -316,3 +316,13 @@ Missed (3, all `src/record.rs:259`, the check in `RemoteLink::decode` that a rec
 Unviable (8, they do not compile): `RemoteLink::decode`, `Verified::parse`, `RemoteLink::with_verified`, `RemoteLink::check_fetched`, `RemoteLink::checked_against`, `RemoteLink::verified`, `MemoryStore::verify_remote_link` and `PersistStore::verify_remote_link`, each replaced with a `Default::default()` result.
 
 **Killed** by a new test, `a_second_header_record_must_carry_yes_or_failed` in `tests/remote_verify.rs` (a second-header record with the mark `no` or an unknown word is `Corrupt("verified")`, `failed` is accepted, and a first-header record may not carry a mark). **Rerun on `main` b972c6b** with `cargo mutants --file src/record.rs --re 'RemoteLink::decode'`: **6 mutants: 5 caught, 1 unviable, 0 missed**, the three earlier misses among the caught.
+
+## Run 26: `App::resolve`, the id-prefix lookup (0.5.9)
+
+Windows, `-j 2`, `--no-shuffle`, `--all-features`. **A one-function run, not a full one:** `cargo mutants -p sageant-cli --file crates/sageant-cli/src/app.rs --re 'App::resolve'` on `main` f1e9eae (the baseline built in 65 s and passed in 18 s). **7 mutants: 5 caught, 2 unviable, 0 missed, 0 timeouts** (5 + 2 = 7).
+
+Caught (5): `==` to `!=` at the 64-character full-id test, at the prefix filter and at the new empty-store test (`n == 0`, added in 0.5.9); the deleted `[]` (no match) arm; the deleted `[one]` arm.
+
+Unviable (2, they do not compile): `resolve` returning `Ok(Default::default())`, and `&&` to `||` in the full-id test.
+
+Nothing left uncaught in the function. The empty-store branch from 0.5.9 is killed by `an_unmatched_prefix_names_an_empty_store_and_a_stocked_one_differently`. No new test was needed.

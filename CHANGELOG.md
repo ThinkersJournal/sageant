@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Docs only: `docs/MUTATION.md` run 26, a mutation run over `App::resolve` (the id-prefix lookup, including the empty-store branch added in 0.5.9): 7 mutants, 5 caught, 2 unviable, 0 missed.
+
 ## 0.5.9 - 2026-12-20 (allocated by pm-assist; wording only, not breaking)
 
 - CLI wording only, no behaviour change: an id prefix that matches nothing in an empty store now says "the store holds no chunks yet" instead of "0 chunks exist"; the `forget` argument help says forgetting is one-way.
