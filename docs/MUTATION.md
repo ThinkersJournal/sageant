@@ -326,3 +326,11 @@ Caught (5): `==` to `!=` at the 64-character full-id test, at the prefix filter 
 Unviable (2, they do not compile): `resolve` returning `Ok(Default::default())`, and `&&` to `||` in the full-id test.
 
 Nothing left uncaught in the function. The empty-store branch from 0.5.9 is killed by `an_unmatched_prefix_names_an_empty_store_and_a_stocked_one_differently`. No new test was needed.
+
+## Run 27: everything changed in `src` since Run 23 (0.4.15 to 0.5.9)
+
+Windows, `-j 1`, `--no-shuffle`, `--all-features`. **A diff-scoped run, not a full one:** `cargo mutants --workspace --in-diff <the .rs changes under src and crates/*/src between main 62c9456 (Run 23) and the 0.5.9 tree and the branch head 9b0ef60>` (9 files, 36 KB of diff; the baseline built in 74 s and passed in 68 s). **63 mutants: 49 caught, 14 unviable, 0 missed, 0 timeouts** (49 + 14 = 63), in 18 minutes.
+
+Caught, by file: `src/store.rs` 25, `src/record.rs` 8, `crates/sageant-persistant/src/lib.rs` 8, `src/remote.rs` 6, `crates/sageant-cli/src/app.rs` 2. Unviable (they do not compile): `src/store.rs` 5, `src/remote.rs` 5, `crates/sageant-persistant/src/lib.rs` 2, `crates/sageant-cli/src/app.rs` 1, `src/record.rs` 1.
+
+This run re-tests code that Runs 24 to 26 also covered (the forget and purge link removal, `verify_remote_link`, the record decode, `App::resolve`), so it is the check that the tests added since still hold together; the changes to `crates/sageant-trust/src/lib.rs` and `src/lib.rs` produced no mutants. Nothing was left uncaught, so no test was added.
