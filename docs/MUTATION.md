@@ -339,3 +339,16 @@ This run re-tests code that Runs 24 to 26 also covered (the forget and purge lin
 Windows, `-j 2`, `--no-shuffle`, `--all-features`. **A diff-scoped run, not a full one:** `cargo mutants -p sageant-cli --in-diff <the change to crates/sageant-cli/src/app/exchange.rs>` on `453263d` (the baseline built in 68 s and passed in 17 s). **3 mutants: 3 caught, 0 unviable, 0 missed, 0 timeouts.**
 
 Caught (3): `import` replaced by `Ok(Default::default())`; the skipped count's `+=` replaced by `-=` and by `*=`. The `if` that tests for a tombstone has no mutant of its own (cargo-mutants does not mutate a condition), so the test `import_keeps_a_forgotten_id_forgotten`, which was seen failing before the change and passing after it, is the check on it. A first attempt with a name filter found 1 mutant (1 caught) and is not counted.
+
+## Run 29: the full-workspace run at the 0.6.0 code
+
+Windows, `-j 2`, `--no-shuffle`, `--all-features`, `cargo mutants --workspace`, **a full run** on tree c109753 (the 0.6.0 code, before the version stamp): **1674 mutants**, took 6 h. **1400 caught, 244 unviable, 23 missed, 7 timeouts** (1400 + 244 + 23 + 7 = 1674). Several `#[cfg(unix)]` tests did not run on this host, so a miss may be killed on Linux CI; that is not claimed.
+
+**Missed (23), by name.** All but one are the same mutants Run 23 listed as not killed, at the line they have now; the reasons are in Run 23 and have not changed:
+- `sha256.rs:31:26`, `:38:37`, `:38:27` (`^` to `|` in `compress`); `app.rs:278:39` (delete `!` in `App::open`); `app.rs:639:53` (`&&` to `||` in `search`); `app.rs:705:57` (`/` to `%` in `utc`, the unreachable fallback); `sageant-mcp` `Grants::read_only` to `Default::default()` and `fit` at `lib.rs:249:45` (to `+` and to `/`); `sageant-persistant` `lib.rs:649:45` (the match guard `erased` to `true`).
+- Need a condition the tests cannot make here: `add.rs:64:36`, `:75:37`, `:80:31`, `:113:32` (`+=` to `-=` and to `*=` in `walk` and `add`, 8 mutants), `add.rs:104:29` (`+=` to `-=` and to `*=`), `maintain.rs:103:20` (`+=` to `-=` and to `*=`) and `maintain.rs:106:15` (`>` to `<`).
+- Run 23 reported `add.rs:104` `+= to *=` as not reproduced on its rerun; in this run both `-=` and `*=` at that line are missed, so the line has two missed mutants.
+
+**Timeouts (7):** the mutant makes the code never finish, so it is detected by the hang: `sageant-mcp` `fit` at `lib.rs:250` (2) and `PersistStore::list` at `lib.rs:1104` to `1107` (5).
+
+**Change since Run 23:** the population grew from 1628 to 1674 mutants and the missed count fell from 43 to 23, which is the 20 mutants Run 23's new tests killed (43 - 20 = 23). No mutant in `import`, `App::resolve` or the X4 and X5 code is missed.

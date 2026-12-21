@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Docs only: `docs/MUTATION.md` run 29, a full-workspace mutation run at the 0.6.0 code (1674 mutants, 23 missed, each named).
+
 ## 0.6.0 - 2026-12-21 (allocated by pm-assist; Breaking: pre-1.0 minor bump)
 
 - **BREAKING:** `sageant import` leaves a forgotten id forgotten. A chunk with a tombstone in the store is skipped, and counted as skipped, whatever the file holds.
