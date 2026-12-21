@@ -2,6 +2,14 @@
 
 What to expect when you move from one release to the next. A public API item is never removed without a line here.
 
+## 0.5.x to 0.6.0
+
+**Nothing to change to compile, and no migration.** The store format marker and every stored record keep their form.
+
+**`sageant import` leaves a forgotten id forgotten.** A chunk that has a tombstone in the store is skipped, whatever the file holds, and
+counted in the `skipped` figure the command prints. The other chunks in the file import as before, and importing the same file again still
+changes nothing.
+
 ## 0.4.x to 0.5.0
 
 **Nothing to change to compile.** No public item was removed or renamed. No migration: 0.5.0 does not change the store format

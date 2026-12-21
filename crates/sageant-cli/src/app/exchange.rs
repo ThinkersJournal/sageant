@@ -347,6 +347,11 @@ pub fn import(app: &mut App, input: &str) -> Result<Summary, Failure> {
     };
     let mut archived: BTreeMap<ChunkId, bool> = BTreeMap::new();
     for c in &chunks {
+        // A forgotten id stays forgotten: a file made before the forget does not store it again.
+        if app.store.tombstone(&c.id)?.is_some() {
+            done.skipped += 1;
+            continue;
+        }
         archived.insert(c.id.clone(), c.archived);
         let result = if c.version == 1 {
             let new = NewChunk::new(&c.collection, &c.kind, &c.content, c.origin, &c.source);
@@ -476,6 +481,22 @@ mod tests {
 
     fn lines_of(app: &App) -> Vec<String> {
         export(app).unwrap()
+    }
+
+    #[test]
+    fn import_keeps_a_forgotten_id_forgotten() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = App::open(dir.path()).unwrap();
+        let (gone, kept) = (put(&app, "hawk notes"), put(&app, "owl notes"));
+        let before = lines_of(&app).join("\n") + "\n";
+        let actor = app.actor.clone();
+        Writer::forget(&mut app.store, &gone, &actor, "asked", None, Timestamp(2)).unwrap();
+        let s = import(&mut app, &before).unwrap();
+        assert_eq!(s.chunks, 0, "the forgotten id is not stored again");
+        assert!(s.skipped >= 2, "both chunks are counted as skipped: {s:?}");
+        assert!(matches!(app.store.get(&gone), Err(Error::Forgotten)));
+        assert!(app.store.tombstone(&gone).unwrap().is_some());
+        assert!(app.store.get(&kept).is_ok(), "the other chunk is untouched");
     }
 
     #[test]

@@ -316,3 +316,26 @@ Missed (3, all `src/record.rs:259`, the check in `RemoteLink::decode` that a rec
 Unviable (8, they do not compile): `RemoteLink::decode`, `Verified::parse`, `RemoteLink::with_verified`, `RemoteLink::check_fetched`, `RemoteLink::checked_against`, `RemoteLink::verified`, `MemoryStore::verify_remote_link` and `PersistStore::verify_remote_link`, each replaced with a `Default::default()` result.
 
 **Killed** by a new test, `a_second_header_record_must_carry_yes_or_failed` in `tests/remote_verify.rs` (a second-header record with the mark `no` or an unknown word is `Corrupt("verified")`, `failed` is accepted, and a first-header record may not carry a mark). **Rerun on `main` b972c6b** with `cargo mutants --file src/record.rs --re 'RemoteLink::decode'`: **6 mutants: 5 caught, 1 unviable, 0 missed**, the three earlier misses among the caught.
+
+## Run 26: `App::resolve`, the id-prefix lookup (0.5.9)
+
+Windows, `-j 2`, `--no-shuffle`, `--all-features`. **A one-function run, not a full one:** `cargo mutants -p sageant-cli --file crates/sageant-cli/src/app.rs --re 'App::resolve'` on `main` f1e9eae (the baseline built in 65 s and passed in 18 s). **7 mutants: 5 caught, 2 unviable, 0 missed, 0 timeouts** (5 + 2 = 7).
+
+Caught (5): `==` to `!=` at the 64-character full-id test, at the prefix filter and at the new empty-store test (`n == 0`, added in 0.5.9); the deleted `[]` (no match) arm; the deleted `[one]` arm.
+
+Unviable (2, they do not compile): `resolve` returning `Ok(Default::default())`, and `&&` to `||` in the full-id test.
+
+Nothing left uncaught in the function. The empty-store branch from 0.5.9 is killed by `an_unmatched_prefix_names_an_empty_store_and_a_stocked_one_differently`. No new test was needed.
+
+## Run 27: everything changed in `src` since Run 23 (0.4.15 to 0.5.9)
+
+Windows, `-j 1`, `--no-shuffle`, `--all-features`. **A diff-scoped run, not a full one:** `cargo mutants --workspace --in-diff <the .rs changes under src and crates/*/src between main 62c9456 (Run 23) and main f1e9eae (0.5.9)>` (9 files, 36 KB of diff; the baseline built in 74 s and passed in 68 s). **63 mutants: 49 caught, 14 unviable, 0 missed, 0 timeouts** (49 + 14 = 63), in 18 minutes.
+
+Caught, by file: `src/store.rs` 25, `src/record.rs` 8, `crates/sageant-persistant/src/lib.rs` 8, `src/remote.rs` 6, `crates/sageant-cli/src/app.rs` 2. Unviable (they do not compile): `src/store.rs` 5, `src/remote.rs` 5, `crates/sageant-persistant/src/lib.rs` 2, `crates/sageant-cli/src/app.rs` 1, `src/record.rs` 1.
+
+This run re-tests code that Runs 24 to 26 also covered (the forget and purge link removal, `verify_remote_link`, the record decode, `App::resolve`), so it is the check that the tests added since still hold together; the changes to `crates/sageant-trust/src/lib.rs` and `src/lib.rs` produced no mutants. Nothing was left uncaught, so no test was added.
+## Run 28: `import` skips ids that carry a tombstone (0.6.0)
+
+Windows, `-j 2`, `--no-shuffle`, `--all-features`. **A diff-scoped run, not a full one:** `cargo mutants -p sageant-cli --in-diff <the change to crates/sageant-cli/src/app/exchange.rs>` on `453263d` (the baseline built in 68 s and passed in 17 s). **3 mutants: 3 caught, 0 unviable, 0 missed, 0 timeouts.**
+
+Caught (3): `import` replaced by `Ok(Default::default())`; the skipped count's `+=` replaced by `-=` and by `*=`. The `if` that tests for a tombstone has no mutant of its own (cargo-mutants does not mutate a condition), so the test `import_keeps_a_forgotten_id_forgotten`, which was seen failing before the change and passing after it, is the check on it. A first attempt with a name filter found 1 mutant (1 caught) and is not counted.

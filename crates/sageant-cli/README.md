@@ -6,19 +6,24 @@ where it came from, finds it again, and lets you archive it, make it unretrievab
 
 ```
 cargo install sageant-cli
-sageant put "Owls hunt at night and see well in the dark"   # prints the new chunk's id
-sageant search owls
+sageant put "Owls hunt at night and see well in the dark"   # prints the new chunk's id, then where it was stored
+sageant search owls                                         # each line: a score, the chunk id, a snippet
 sageant get 0a02                                            # an id prefix is enough if it is unique
 ```
 
 There is no setup step: the first command creates the store in your user data directory (`sageant where` prints it;
-set `SAGEANT_HOME` or pass `--home <DIR>` to move it). `sageant --help` lists the commands: `put get list search history
-links link archive unarchive forget purge add export import reindex info where serve trust share unshare pin unpin
-budget maintain`.
+set `SAGEANT_HOME` or pass `--home <DIR>` to move it). `sageant --help` lists the commands: `put get list search trust history
+links link archive forget purge serve share unshare unarchive export import add pin unpin budget maintain reindex info
+where`.
 
 Link kinds are spelled exactly `PartOf`, `DerivedFrom`, `Cites`, `Related`, `CorroboratedBy` or `ContradictedBy`; `link` and
 `archive` print nothing when they work (the exit status says so). `cargo install sageant-cli` builds from source and takes
 several minutes (about seven on one Windows machine).
+
+`get` shows when a chunk was created as milliseconds since 1970-01-01 UTC; `history` shows a date.
+`trust <id>` says what level a chunk has earned and why: a claim whose only supporters come from its own source, or are
+its own derivations, counts no independent supporter, so two notes you wrote yourself from the same source stay `unproven`;
+link a chunk from a different source to raise it. `--save` keeps the result.
 
 `purge` needs you at a terminal to type a confirmation. `forget` either erases the chunk from the store files or only
 makes it unretrievable, depending on the storage backend: `sageant info` says which, and the table in the main README

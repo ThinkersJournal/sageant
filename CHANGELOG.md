@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 - 2026-12-21 (allocated by pm-assist; Breaking: pre-1.0 minor bump)
+
+- **BREAKING:** `sageant import` leaves a forgotten id forgotten. A chunk with a tombstone in the store is skipped, and counted as skipped, whatever the file holds.
+- Docs only: `docs/MUTATION.md` run 26, a mutation run over `App::resolve` (the id-prefix lookup, including the empty-store branch added in 0.5.9): 7 mutants, 5 caught, 2 unviable, 0 missed. Run 27 over everything changed in `src` since Run 23 (0.4.15 to 0.5.9): 63 mutants, 49 caught, 14 unviable, 0 missed.
+- Docs only: the `sageant-cli` README says what `put` prints, what a `search` line shows, the unit of `get`'s created time, why `trust` can read `unproven`, and lists the commands in the order `--help` does.
+
 ## 0.5.9 - 2026-12-20 (allocated by pm-assist; wording only, not breaking)
 
 - CLI wording only, no behaviour change: an id prefix that matches nothing in an empty store now says "the store holds no chunks yet" instead of "0 chunks exist"; the `forget` argument help says forgetting is one-way.
