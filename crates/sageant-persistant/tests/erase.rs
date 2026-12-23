@@ -203,6 +203,38 @@ fn a_backend_that_refuses_erased_batches_still_forgets_and_remembers_not_to_ask_
 }
 
 #[test]
+fn a_refused_batch_with_no_erasing_delete_is_an_error_and_keeps_overwriting_on() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut p = PersistStore::open("sqlite", &Endpoint::Path(dir.path().join("s.db"))).unwrap();
+    p.refuse_all_batches_for_test(true);
+    let put = Writer::put(
+        &mut p,
+        NewChunk::new("c", "k", "refused text", Origin::User, "t"),
+        &who(),
+        Timestamp(1),
+    );
+    assert!(
+        put.is_err(),
+        "a refused plain write is reported, not retried: {put:?}"
+    );
+    assert!(
+        p.overwrites_on_forget_for_test(),
+        "only a refused erasing batch switches overwriting off"
+    );
+    p.refuse_all_batches_for_test(false);
+    let ok = Writer::put(
+        &mut p,
+        NewChunk::new("c", "k", "accepted text", Origin::User, "t"),
+        &who(),
+        Timestamp(2),
+    );
+    assert!(
+        ok.is_ok(),
+        "control: with the refusal off the same write succeeds: {ok:?}"
+    );
+}
+
+#[test]
 fn a_new_store_is_chosen_with_secure_delete_when_persistant_offers_it() {
     let dir = tempfile::tempdir().unwrap();
     let (_p, chosen) = PersistStore::open_chosen(&Endpoint::Path(dir.path().join("s.db"))).unwrap();

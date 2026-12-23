@@ -379,6 +379,8 @@ pub struct PersistStore {
     overwrite: std::sync::atomic::AtomicBool,
     /// Test only: make the next erased batch be refused as unsupported.
     refuse_erased_for_test: std::sync::atomic::AtomicBool,
+    /// Test only: make every batch, erasing or not, be refused as unsupported.
+    refuse_all_for_test: std::sync::atomic::AtomicBool,
     /// Test only: run once, after a write has read the marker and before it commits.
     #[allow(clippy::type_complexity)]
     format_hook_for_test: std::sync::Mutex<Option<Box<dyn Fn() + Send + Sync>>>,
@@ -439,6 +441,13 @@ impl PersistStore {
             .store(on, std::sync::atomic::Ordering::SeqCst);
     }
 
+    /// Test only: make every batch be refused as unsupported, as a backend that refuses even a plain write would.
+    #[doc(hidden)]
+    pub fn refuse_all_batches_for_test(&self, on: bool) {
+        self.refuse_all_for_test
+            .store(on, std::sync::atomic::Ordering::SeqCst);
+    }
+
     /// Test only: whether forgets still ask for an overwriting delete.
     #[doc(hidden)]
     pub fn overwrites_on_forget_for_test(&self) -> bool {
@@ -454,6 +463,7 @@ impl PersistStore {
             acting: None,
             overwrite: std::sync::atomic::AtomicBool::new(overwrite),
             refuse_erased_for_test: std::sync::atomic::AtomicBool::new(false),
+            refuse_all_for_test: std::sync::atomic::AtomicBool::new(false),
             format_hook_for_test: std::sync::Mutex::new(None),
         })
     }
@@ -638,7 +648,9 @@ impl PersistStore {
         let erased = ops
             .iter()
             .any(|o| matches!(o, BatchOp::DeleteErased { .. }));
-        let first = if erased && self.refuse_erased_for_test.load(Ordering::SeqCst) {
+        let refused = self.refuse_all_for_test.load(Ordering::SeqCst)
+            || (erased && self.refuse_erased_for_test.load(Ordering::SeqCst));
+        let first = if refused {
             Err(KvError::Unsupported("simulated".to_owned()))
         } else {
             self.kv.batch(ops)
