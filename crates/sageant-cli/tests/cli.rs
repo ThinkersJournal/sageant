@@ -1750,3 +1750,63 @@ fn readme_trust_example_prints_what_the_readme_shows() {
          - 1 independent supporter(s), 0 independent contradiction(s)\n"
     );
 }
+
+// ---- putting text that is already stored ----
+
+#[test]
+fn putting_the_same_text_twice_says_it_is_already_stored_and_succeeds() {
+    let home = tempfile::tempdir().unwrap();
+    let first = run(home.path(), &["put", "owls hunt at night"]);
+    assert!(first.status.success(), "{}", err(&first));
+    let id = out(&first).trim().to_owned();
+
+    let again = run(home.path(), &["put", "owls hunt at night"]);
+    // The same content address, so the put is idempotent: exit 0, the same id on stdout.
+    assert!(again.status.success(), "{}", err(&again));
+    assert_eq!(out(&again).trim(), id);
+    let e = err(&again);
+    assert!(
+        e.trim() == format!("already stored as {id} in notes (version 1)"),
+        "{e}"
+    );
+    // The old, internal-sounding message is gone.
+    assert!(
+        !e.contains("conflict") && !e.contains("expected version"),
+        "{e}"
+    );
+}
+
+#[test]
+fn putting_stored_text_again_with_another_source_keeps_the_first_and_says_so() {
+    let home = tempfile::tempdir().unwrap();
+    let id = put_from(home.path(), "water boils at 100 C", "first-source");
+    let again = run(
+        home.path(),
+        &["put", "water boils at 100 C", "--source", "second-source"],
+    );
+    assert!(again.status.success(), "{}", err(&again));
+    assert_eq!(out(&again).trim(), id);
+    assert!(err(&again).contains("already stored as"), "{}", err(&again));
+    let got = out(&run(home.path(), &["get", &id]));
+    assert!(
+        got.contains("first-source") && !got.contains("second-source"),
+        "{got}"
+    );
+}
+
+#[test]
+fn different_text_or_collection_is_a_new_chunk_not_a_repeat() {
+    let home = tempfile::tempdir().unwrap();
+    let a = put(home.path(), "one text");
+    let b = put(home.path(), "another text");
+    assert_ne!(a, b);
+    // The same text in another collection has another id, so it is stored, not reported as present.
+    let o = run(home.path(), &["put", "one text", "--collection", "other"]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert_ne!(out(&o).trim(), a);
+    assert!(
+        err(&o).contains("stored in other (version 1)"),
+        "{}",
+        err(&o)
+    );
+}

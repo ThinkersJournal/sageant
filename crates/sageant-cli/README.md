@@ -12,7 +12,7 @@ sageant get 0a02                                            # an id prefix is en
 ```
 
 There is no setup step: the first command creates the store in your user data directory (`sageant where` prints it;
-set `SAGEANT_HOME` or pass `--home <DIR>`, which every command accepts, to move it). `sageant --help` lists the commands: `put get list search trust history
+set `SAGEANT_HOME` or pass `--home <DIR>`, which every command accepts, to move it). `put` of text that is already in the collection succeeds (exit 0): it prints the existing chunk's id on standard output and `already stored as <id> in notes (version 1)` on standard error, and keeps the first source; the same text in another collection is a new chunk. `sageant --help` lists the commands: `put get list search trust history
 links link archive forget purge serve share unshare unarchive export import add pin unpin budget maintain reindex info
 where`.
 
