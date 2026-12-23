@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 - 2026-12-23 (allocated by pm-assist; Breaking: pre-1.0 minor bump, doc-hidden test methods now need the test-hooks feature)
 
 - **BREAKING (doc-hidden API only):** the 20 `*_for_test` methods of `sageant-persistant` (`PersistStore`, `PersistTextIndex`, the decay and link hooks) are public only with the non-default `test-hooks` feature. `tests/hooks_gated.rs` compiles a downstream crate with and without it.
 - Docs only: `docs/MUTATION.md` run 29 records the `add.rs` and `maintain.rs` rerun (56 mutants: 55 caught, 1 unviable, 0 missed, 0 timeouts). The 0.6.1 entry below says what its seams and hooks are.
