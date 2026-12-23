@@ -6,7 +6,7 @@ where it came from, finds it again, and lets you archive it, make it unretrievab
 
 ```
 cargo install sageant-cli
-sageant put "Owls hunt at night and see well in the dark"   # prints the new chunk's id, then where it was stored
+sageant put "Owls hunt at night and see well in the dark"   # stdout: the new chunk's id; stderr: stored in notes (version 1)
 sageant search owls                                         # each line: a score, the chunk id, a snippet
 sageant get 0a02                                            # an id prefix is enough if it is unique
 ```
@@ -23,7 +23,29 @@ several minutes (about seven on one Windows machine).
 `get` shows when a chunk was created as milliseconds since 1970-01-01 UTC; `history` shows a date.
 `trust <id>` says what level a chunk has earned and why: a claim whose only supporters come from its own source, or are
 its own derivations, counts no independent supporter, so two notes you wrote yourself from the same source stay `unproven`;
-link a chunk from a different source to raise it. `--save` keeps the result.
+link a chunk from a different source to raise it. `--save` keeps the result as a snapshot that `get` then shows as a `trust:` line;
+the first save raises the store's format marker to 2, because a build older than 0.4.5 would not know to remove the snapshot when
+you `forget` the chunk (so keep such a build away from that store).
+
+A worked run (the ids are the full 64-character ids the commands print; a prefix is enough to name them):
+
+```
+$ sageant put "water boils at 100 C" --source me            # the claim
+$ sageant put "a textbook says so" --source textbook        # a supporter from a different source
+$ sageant trust <claim>
+level: unproven
+independent supporters: 0, independent contradictions: 0
+- source has the owner's configured day-one prior
+- 0 independent supporter(s), 0 independent contradiction(s)
+$ sageant link <claim> CorroboratedBy <textbook>             # prints nothing when it works
+$ sageant trust <claim>
+level: corroborated
+independent supporters: 1, independent contradictions: 0
+- source has the owner's configured day-one prior
+- 1 independent supporter(s), 0 independent contradiction(s)
+```
+
+The test `readme_trust_example_prints_what_the_readme_shows` in `crates/sageant-cli/tests/cli.rs` runs this and checks every line.
 
 `purge` needs you at a terminal to type a confirmation. `forget` either erases the chunk from the store files or only
 makes it unretrievable, depending on the storage backend: `sageant info` says which, and the table in the main README

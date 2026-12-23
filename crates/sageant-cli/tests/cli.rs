@@ -1717,3 +1717,33 @@ fn add_counts_a_file_whose_text_is_not_nfc_as_unreadable_and_adds_the_others() {
         err(&o)
     );
 }
+
+#[test]
+fn readme_trust_example_prints_what_the_readme_shows() {
+    let home = tempfile::tempdir().unwrap();
+    // `put` prints only the id on stdout; where it was stored goes to stderr.
+    let o = run(home.path(), &["put", "water boils at 100 C", "--source", "me"]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(err(&o).trim(), "stored in notes (version 1)");
+    let claim = out(&o).trim().to_owned();
+    let textbook = put_from(home.path(), "a textbook says so", "textbook");
+
+    let before = out(&run(home.path(), &["trust", &claim]));
+    assert_eq!(
+        before,
+        "level: unproven\n\
+         independent supporters: 0, independent contradictions: 0\n\
+         - source has the owner's configured day-one prior\n\
+         - 0 independent supporter(s), 0 independent contradiction(s)\n"
+    );
+    let l = run(home.path(), &["link", &claim, "CorroboratedBy", &textbook]);
+    assert!(l.status.success() && out(&l).is_empty(), "{}", err(&l));
+    let after = out(&run(home.path(), &["trust", &claim]));
+    assert_eq!(
+        after,
+        "level: corroborated\n\
+         independent supporters: 1, independent contradictions: 0\n\
+         - source has the owner's configured day-one prior\n\
+         - 1 independent supporter(s), 0 independent contradiction(s)\n"
+    );
+}
