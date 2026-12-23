@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **BREAKING (doc-hidden API only):** the 20 `*_for_test` methods of `sageant-persistant` (`PersistStore`, `PersistTextIndex`, the decay and link hooks) are public only with the non-default `test-hooks` feature. `tests/hooks_gated.rs` compiles a downstream crate with and without it.
+- Docs only: `docs/MUTATION.md` run 29 records the `add.rs` and `maintain.rs` rerun (56 mutants: 55 caught, 1 unviable, 0 missed, 0 timeouts). The 0.6.1 entry below says what its seams and hooks are.
+
 ## 0.6.1 - 2026-12-23 (allocated by pm-assist; test seams, tests and docs; the hook bullet is Breaking for any caller of a doc-hidden `*_for_test` method)
 
 - Test seams: `sageant add` reads the file system through a small function table (`Fs` in `app/add.rs`) and `sageant maintain` applies its plan through an `ApplyFn` (`app/maintain.rs`); both are private to `sageant-cli`, and each command passes the real functions. Tests pass others to reach branches the real file system cannot make. Eight tests use them.
