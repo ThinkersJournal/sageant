@@ -12,7 +12,7 @@ sageant get 0a02                                            # an id prefix is en
 ```
 
 There is no setup step: the first command creates the store in your user data directory (`sageant where` prints it;
-set `SAGEANT_HOME` or pass `--home <DIR>` to move it). `sageant --help` lists the commands: `put get list search trust history
+set `SAGEANT_HOME` or pass `--home <DIR>`, which every command accepts, to move it). Putting the exact same text into a collection twice fails with `sageant: conflict: expected version 0, found 1` (exit 1): it is already stored there, so find it with `sageant search`. `sageant --help` lists the commands: `put get list search trust history
 links link archive forget purge serve share unshare unarchive export import add pin unpin budget maintain reindex info
 where`.
 
@@ -25,9 +25,11 @@ several minutes (about seven on one Windows machine).
 its own derivations, counts no independent supporter, so two notes you wrote yourself from the same source stay `unproven`;
 link a chunk from a different source to raise it. `--save` keeps the result as a snapshot that `get` then shows as a `trust:` line;
 the first save raises the store's format marker to 2, because a build older than 0.4.5 would not know to remove the snapshot when
-you `forget` the chunk (so keep such a build away from that store).
+you `forget` the chunk. Nothing to do on a current install; just do not open that store with a build older than 0.4.5.
 
-A worked run (the ids are the full 64-character ids the commands print; a prefix is enough to name them):
+A worked run. `put` prints the full 64-character id on standard output (so `claim=$(sageant put ...)` captures it) and `<claim>`,
+`<textbook>` stand for those ids; a prefix is enough to name one. The first `trust` shows the day-one prior: your own notes (origin
+`User`) start at `unproven` at most, and only a supporter from a different source lifts them.
 
 ```
 $ sageant put "water boils at 100 C" --source me            # the claim
