@@ -2,13 +2,13 @@
 
 ## 0.7.0 - 2026-12-23 (allocated by pm-assist; Breaking: pre-1.0 minor bump, doc-hidden test methods now need the test-hooks feature)
 
-- **BREAKING (doc-hidden API only):** the 20 `*_for_test` methods of `sageant-persistant` (`PersistStore`, `PersistTextIndex`, the decay and link hooks) are public only with the non-default `test-hooks` feature. `tests/hooks_gated.rs` compiles a downstream crate with and without it.
+- **BREAKING (doc-hidden API only):** the twenty `*_for_test` methods of `sageant-persistant` (`PersistStore`, `PersistTextIndex`, the decay and link hooks) were public without a feature (two of them from 0.3.7, all twenty by 0.6.1) and are now public only with the non-default `test-hooks` feature. `tests/hooks_gated.rs` compiles a downstream crate with and without it.
 - Docs only: `docs/MUTATION.md` run 29 records the `add.rs` and `maintain.rs` rerun (56 mutants: 55 caught, 1 unviable, 0 missed, 0 timeouts). The 0.6.1 entry below says what its seams and hooks are.
 
 ## 0.6.1 - 2026-12-23 (allocated by pm-assist; test seams, tests and docs; not breaking)
 
 - Test seams: `sageant add` reads the file system through a small function table (`Fs` in `app/add.rs`) and `sageant maintain` applies its plan through an `ApplyFn` (`app/maintain.rs`); both are private to `sageant-cli`, and each command passes the real functions. Tests pass others to reach branches the real file system cannot make. Eight tests use them.
-- `PersistStore::refuse_all_batches_for_test`, a doc-hidden public method, makes every batch refuse; one test uses it to reach the refused-batch fallback of `batch_unchecked`.
+- `PersistStore::refuse_all_batches_for_test`, a doc-hidden public method, makes every batch refuse; one test uses it to reach the refused-batch fallback of `batch_unchecked`. It is one of twenty `*_for_test` methods that were public without a feature in 0.6.1 and are public only with the `test-hooks` feature from 0.7.0.
 - Docs only: `docs/MUTATION.md` run 29, a full-workspace mutation run at the 0.6.0 code (1674 mutants, 23 missed, each named).
 
 ## 0.6.0 - 2026-12-21 (allocated by pm-assist; Breaking: pre-1.0 minor bump)
