@@ -1,7 +1,9 @@
 # Changelog
 
-## 0.6.1 - 2026-12-23 (allocated by pm-assist; tests and docs only, not breaking)
+## 0.6.1 - 2026-12-23 (allocated by pm-assist; test seams, tests and docs; the hook bullet is Breaking for any caller of a doc-hidden `*_for_test` method)
 
+- Test seams: `sageant add` reads the file system through a small function table (`Fs` in `app/add.rs`) and `sageant maintain` applies its plan through an `ApplyFn` (`app/maintain.rs`); both are private to `sageant-cli`, and each command passes the real functions. Tests pass others to reach branches the real file system cannot make. Eight tests use them.
+- **BREAKING (doc-hidden API only):** the `*_for_test` methods of `sageant-persistant` (for example `refuse_all_batches_for_test`, which makes every batch refuse) exist only with the non-default `test-hooks` feature, which the crate's own tests turn on. A crate that depends on `sageant-persistant` does not see them; `tests/hooks_gated.rs` compiles a downstream crate to check that.
 - Docs only: `docs/MUTATION.md` run 29, a full-workspace mutation run at the 0.6.0 code (1674 mutants, 23 missed, each named).
 
 ## 0.6.0 - 2026-12-21 (allocated by pm-assist; Breaking: pre-1.0 minor bump)

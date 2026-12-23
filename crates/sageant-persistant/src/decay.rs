@@ -89,6 +89,7 @@ impl PersistStore {
 
     /// [`DecayStore::pin`], running `hook` once after the reads and before the commit. Test only.
     #[doc(hidden)]
+    #[cfg(feature = "test-hooks")]
     pub fn pin_with_hook_for_test(&self, id: &ChunkId, hook: &dyn Fn()) -> Result<(), Error> {
         self.change_settings(Some(hook), &|s| s.pin_ops(id))
     }

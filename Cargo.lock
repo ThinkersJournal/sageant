@@ -1462,6 +1462,7 @@ dependencies = [
  "persistant",
  "sageant",
  "sageant-lexical",
+ "sageant-persistant",
  "tempfile",
 ]
 
