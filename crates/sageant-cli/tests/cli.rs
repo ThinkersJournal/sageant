@@ -1722,7 +1722,10 @@ fn add_counts_a_file_whose_text_is_not_nfc_as_unreadable_and_adds_the_others() {
 fn readme_trust_example_prints_what_the_readme_shows() {
     let home = tempfile::tempdir().unwrap();
     // `put` prints only the id on stdout; where it was stored goes to stderr.
-    let o = run(home.path(), &["put", "water boils at 100 C", "--source", "me"]);
+    let o = run(
+        home.path(),
+        &["put", "water boils at 100 C", "--source", "me"],
+    );
     assert!(o.status.success(), "{}", err(&o));
     assert_eq!(err(&o).trim(), "stored in notes (version 1)");
     let claim = out(&o).trim().to_owned();
