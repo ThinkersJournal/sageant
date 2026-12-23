@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.1 - 2026-12-23 (allocated by pm-assist; tests and docs only, not breaking)
 
 - Docs only: `docs/MUTATION.md` run 29, a full-workspace mutation run at the 0.6.0 code (1674 mutants, 23 missed, each named).
 
