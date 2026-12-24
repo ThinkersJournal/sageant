@@ -18,7 +18,7 @@ sageant-persistant = "0.7"
 persistant = { version = "0.29", features = ["registry-sqlite"] }
 ```
 
-Run this inside `fn main()`. It creates `sageant.db` in the current directory. `NewChunk::new(collection, kind, content, origin, source)` takes the collection name, a free-text kind, the text, who it came from, and a free-text source label. `Timestamp(1)` is the write time you supply (the store only orders by it).
+Run this inside `fn main()`. It creates `sageant.db` in the current directory. `NewChunk::new(collection, kind, content, origin, source)` takes the collection name, a free-text kind, the text, who it came from, and a free-text source label. `Timestamp(1)` is the creation time you supply; the store keeps it with the chunk and returns it from `created_at()`.
 
 ```rust,no_run
 use persistant::registry::Endpoint;

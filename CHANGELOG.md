@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `sageant put` of text that is already in the collection succeeds (exit 0): it prints the existing chunk's id on standard output and `already stored as <id> in notes (version 1)` on standard error, and keeps the first source. The same text in another collection is a new chunk.
+- `sageant share` into a collection that holds nothing says that no chunk is stored in that collection and that a share never creates one; an unknown chunk id still says no chunk starts with it.
 - Docs: the `sageant-cli` README explains `--home`, what `put` prints, `--save` and the store-format marker, and a worked trust example that a test runs; the `sageant-trust` README says which crates its examples need; the `sageant-persistant` README says which dependencies to add and what the `NewChunk` arguments mean.
 
 ## 0.7.0 - 2026-12-23 (allocated by pm-assist; Breaking: pre-1.0 minor bump, doc-hidden test methods now need the test-hooks feature)

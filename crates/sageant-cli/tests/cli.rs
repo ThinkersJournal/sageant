@@ -1860,3 +1860,47 @@ fn home_moves_the_store_when_the_environment_variable_is_not_set() {
     let got = run(home.path(), &["get", &id]);
     assert!(out(&got).contains("kept under --home"), "{}", out(&got));
 }
+
+// ---- README claims: `share` into a collection nothing is in says so; the first `--save` raises the format marker ----
+
+#[test]
+fn sharing_into_a_collection_nothing_is_in_names_that_collection_not_the_chunk() {
+    let home = tempfile::tempdir().unwrap();
+    let mine = put_in(home.path(), "a note", "notes");
+    let o = run(home.path(), &["share", &mine, "nowhere"]);
+    assert_eq!(o.status.code(), Some(1));
+    let e = err(&o);
+    assert!(e.contains("nowhere"), "names the collection: {e}");
+    assert!(
+        !e.contains("no such chunk"),
+        "does not blame the chunk: {e}"
+    );
+    // An unknown chunk still names the id it could not find, not a collection.
+    let o = run(home.path(), &["share", "ffffffff", "notes"]);
+    assert!(
+        err(&o).contains("no chunk starts with \"ffffffff\""),
+        "{}",
+        err(&o)
+    );
+}
+
+fn format_marker(home: &std::path::Path) -> Option<u32> {
+    let (store, _) = sageant_persistant::PersistStore::open_chosen(
+        &persistant::registry::Endpoint::Path(home.join("store.db")),
+    )
+    .unwrap();
+    store.store_format().unwrap()
+}
+
+#[test]
+fn the_first_trust_save_raises_the_store_format_marker_to_two() {
+    let home = tempfile::tempdir().unwrap();
+    let claim = put_from(home.path(), "the claim", "me");
+    assert_eq!(format_marker(home.path()), Some(1));
+    let o = run(home.path(), &["trust", &claim]); // without --save nothing is stored
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(format_marker(home.path()), Some(1));
+    let o = run(home.path(), &["trust", "--save", &claim]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(format_marker(home.path()), Some(2));
+}

@@ -24,8 +24,8 @@ several minutes (about seven on one Windows machine).
 `trust <id>` says what level a chunk has earned and why: a claim whose only supporters come from its own source, or are
 its own derivations, counts no independent supporter, so two notes you wrote yourself from the same source stay `unproven`;
 link a chunk from a different source to raise it. `--save` keeps the result as a snapshot that `get` then shows as a `trust:` line;
-the first save raises the store's format marker to 2, because a build older than 0.4.5 would not know to remove the snapshot when
-you `forget` the chunk. Nothing to do on a current install; just do not open that store with a build older than 0.4.5.
+the first save raises the store's format marker to 2, because 0.4.5 is the first build that checks the marker (see its CHANGELOG entry); an older build opens the store without
+that check and would not know to remove the snapshot when you `forget` the chunk. Nothing to do on a current install; just do not open that store with a build older than 0.4.5.
 
 A worked run. `put` prints the full 64-character id on standard output (so `claim=$(sageant put ...)` captures it) and `<claim>`,
 `<textbook>` stand for those ids; a prefix is enough to name one. The first `trust` shows the day-one prior: your own notes (origin

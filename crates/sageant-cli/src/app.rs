@@ -453,7 +453,15 @@ pub fn run(home: Option<PathBuf>, command: Command) -> Result<(), Failure> {
             pin,
         } => {
             let id = app.resolve(&id)?;
-            app.store.share(&collection, &id, pin, now())?;
+            // The id resolved above, so a `NotFound` here is the target: a share never creates a collection.
+            app.store
+                .share(&collection, &id, pin, now())
+                .map_err(|e| match e {
+                    Error::NotFound => fail(format!(
+                        "no chunk is stored in the collection `{collection}`; a share never creates one, so put something there first"
+                    )),
+                    other => Failure::from(other),
+                })?;
             Ok(())
         }
         Command::Unshare { id, collection } => {

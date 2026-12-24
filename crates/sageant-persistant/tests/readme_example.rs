@@ -23,6 +23,7 @@ fn the_new_chunk_arguments_come_back_in_the_order_the_readme_names_them() {
     assert_eq!(got.content(), "hello");
     assert_eq!(got.origin(), Origin::User);
     assert_eq!(got.source(), "example");
+    assert_eq!(got.created_at(), Timestamp(1)); // "the creation time you supply"
     // "It creates `sageant.db`": the path the example passes is where the store lives.
     assert!(path.exists(), "{} should exist", path.display());
 }
