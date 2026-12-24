@@ -24,7 +24,7 @@ categories = ["data-structures", "database-implementations"]
 exclude = ["/HANDOFF.md", "/ROADMAP.md", "/deny.toml", "/.github", "/.gitattributes", "/supertool"]
 
 [dependencies]
-redactant = { version = "0.1.2", optional = true }
+redactant = { version = "0.1.25", optional = true }
 unicode-normalization = { version = "0.1.26", optional = true, default-features = false }
 
 [features]

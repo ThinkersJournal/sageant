@@ -1273,9 +1273,9 @@ dependencies = [
 
 [[package]]
 name = "redactant"
-version = "0.1.17"
+version = "0.1.25"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "de88d3a0d5dbaf8263b6edc0d7239b3a7f2936d6b9d2577995c0cf92149fd114"
+checksum = "c70a322185d62b4c3f63c89cb7fe5035cc9002cf6fcf5e8f89b2a3b90dd2a82f"
 dependencies = [
  "hmac",
  "sha2",
