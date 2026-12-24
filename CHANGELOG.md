@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `sageant put` of text that is already in the collection succeeds (exit 0): it prints the existing chunk's id on standard output and `already stored as <id> in notes (version 1)` on standard error, and keeps the first source. The same text in another collection is a new chunk.
+- Docs: the `sageant-cli` README explains `--home`, what `put` prints, `--save` and the store-format marker, and a worked trust example that a test runs; the `sageant-trust` README says which crates its examples need; the `sageant-persistant` README says which dependencies to add and what the `NewChunk` arguments mean.
+
 ## 0.7.0 - 2026-12-23 (allocated by pm-assist; Breaking: pre-1.0 minor bump, doc-hidden test methods now need the test-hooks feature)
 
 - **BREAKING (doc-hidden API only):** the twenty `*_for_test` methods of `sageant-persistant` (`PersistStore`, `PersistTextIndex`, the decay and link hooks) were public without a feature (two of them from 0.3.7, all twenty by 0.6.1) and are now public only with the non-default `test-hooks` feature. `tests/hooks_gated.rs` compiles a downstream crate with and without it.
