@@ -427,6 +427,7 @@ impl PersistStore {
     /// # Errors
     /// As `open`.
     #[doc(hidden)]
+    #[cfg(feature = "test-hooks")]
     pub fn open_without_erasing_for_test(
         backend_id: &str,
         endpoint: &Endpoint,
@@ -436,6 +437,7 @@ impl PersistStore {
 
     /// Test only: make the next erased batches be refused as unsupported, as a backend that cannot overwrite would.
     #[doc(hidden)]
+    #[cfg(feature = "test-hooks")]
     pub fn refuse_erased_batches_for_test(&self, on: bool) {
         self.refuse_erased_for_test
             .store(on, std::sync::atomic::Ordering::SeqCst);
@@ -443,6 +445,7 @@ impl PersistStore {
 
     /// Test only: make every batch be refused as unsupported, as a backend that refuses even a plain write would.
     #[doc(hidden)]
+    #[cfg(feature = "test-hooks")]
     pub fn refuse_all_batches_for_test(&self, on: bool) {
         self.refuse_all_for_test
             .store(on, std::sync::atomic::Ordering::SeqCst);
@@ -450,6 +453,7 @@ impl PersistStore {
 
     /// Test only: whether forgets still ask for an overwriting delete.
     #[doc(hidden)]
+    #[cfg(feature = "test-hooks")]
     pub fn overwrites_on_forget_for_test(&self) -> bool {
         self.overwrite.load(std::sync::atomic::Ordering::SeqCst)
     }
@@ -598,6 +602,7 @@ impl PersistStore {
 
     /// Test only: run `hook` once, after the next write has read the marker and before it commits.
     #[doc(hidden)]
+    #[cfg(feature = "test-hooks")]
     pub fn set_format_hook_for_test(&self, hook: Box<dyn Fn() + Send + Sync>) {
         if let Ok(mut h) = self.format_hook_for_test.lock() {
             *h = Some(hook);
@@ -606,12 +611,14 @@ impl PersistStore {
 
     /// Test only: store raw bytes under a key.
     #[doc(hidden)]
+    #[cfg(feature = "test-hooks")]
     pub fn put_raw_for_test(&self, key: &str, value: Vec<u8>) {
         let _ = self.kv.put(key, value, None);
     }
 
     /// Test only: delete a key.
     #[doc(hidden)]
+    #[cfg(feature = "test-hooks")]
     pub fn delete_raw_for_test(&self, key: &str) {
         let _ = self.kv.delete(key);
     }
@@ -1164,6 +1171,7 @@ impl PersistStore {
     /// [`link`](Self::link), running `hook` once after the checks and before the commit, to make a race
     /// deterministic in a test. Not for production use.
     #[doc(hidden)]
+    #[cfg(feature = "test-hooks")]
     pub fn link_with_hook_for_test(
         &self,
         from: &ChunkId,
@@ -1315,6 +1323,7 @@ impl PersistStore {
     /// # Errors
     /// As `link_remote`.
     #[doc(hidden)]
+    #[cfg(feature = "test-hooks")]
     pub fn link_remote_with_hook_for_test(
         &self,
         from: &ChunkId,
@@ -1772,6 +1781,7 @@ impl PersistStore {
 
     /// [`forget`](Self::forget), running `hook` once after the reads and before the commit. Test only.
     #[doc(hidden)]
+    #[cfg(feature = "test-hooks")]
     pub fn forget_with_hook_for_test(
         &self,
         id: &ChunkId,
@@ -1865,6 +1875,7 @@ impl PersistStore {
 
     /// [`purge`](Self::purge), running `hook` once after the reads and before the commit. Test only.
     #[doc(hidden)]
+    #[cfg(feature = "test-hooks")]
     pub fn purge_with_hook_for_test(
         &self,
         id: &ChunkId,
@@ -1948,6 +1959,7 @@ impl PersistStore {
 
     /// [`record_worth`](Self::record_worth), running `hook` once after the reads and before the commit. Test only.
     #[doc(hidden)]
+    #[cfg(feature = "test-hooks")]
     pub fn record_worth_with_hook_for_test(
         &self,
         id: &ChunkId,
@@ -2049,6 +2061,7 @@ impl PersistStore {
 
     /// [`record_trust`](Self::record_trust), running `hook` once after the reads and before the commit. Test only.
     #[doc(hidden)]
+    #[cfg(feature = "test-hooks")]
     pub fn record_trust_with_hook_for_test(
         &self,
         snapshot: &TrustSnapshot,
@@ -2152,6 +2165,7 @@ impl PersistStore {
 
     /// [`share`](Self::share), running `hook` once after the reads and before the commit. Test only.
     #[doc(hidden)]
+    #[cfg(feature = "test-hooks")]
     pub fn share_with_hook_for_test(
         &self,
         collection: &str,
@@ -2359,6 +2373,7 @@ impl PersistStore {
     /// # Errors
     /// `Backend`.
     #[doc(hidden)]
+    #[cfg(feature = "test-hooks")]
     pub fn dump_all_for_test(&self) -> Result<Vec<(String, Vec<u8>)>, Error> {
         let mut out = Vec::new();
         let mut after: Option<String> = None;
@@ -2377,6 +2392,7 @@ impl PersistStore {
 
     /// Overwrite a stored version with raw bytes, to test that corrupt records are refused. Not for production use.
     #[doc(hidden)]
+    #[cfg(feature = "test-hooks")]
     pub fn corrupt_for_test(&self, id: &ChunkId, version: u32, bytes: Vec<u8>) {
         let _ = self.kv.put(&chunk_key(id, version), bytes, None);
     }

@@ -16,11 +16,11 @@ path = "src/main.rs"
 doc = false
 
 [dependencies]
-sageant = { path = "../..", version = "0.6.1" }
-sageant-lexical = { path = "../sageant-lexical", version = "0.6.1" }
-sageant-persistant = { path = "../sageant-persistant", version = "0.6.1" }
-sageant-mcp = { path = "../sageant-mcp", version = "0.6.1" }
-sageant-trust = { path = "../sageant-trust", version = "0.6.1" }
+sageant = { path = "../..", version = "0.7.0" }
+sageant-lexical = { path = "../sageant-lexical", version = "0.7.0" }
+sageant-persistant = { path = "../sageant-persistant", version = "0.7.0" }
+sageant-mcp = { path = "../sageant-mcp", version = "0.7.0" }
+sageant-trust = { path = "../sageant-trust", version = "0.7.0" }
 epistemologicant-record = "0.0.8"
 persistant = { version = "0.29.2", features = ["registry-sqlite", "text-index"] }
 rmcp = { version = "3.10", default-features = false, features = ["server", "transport-io"] }

@@ -11,10 +11,16 @@ keywords = ["knowledge-base", "persistence", "sqlite", "key-value", "ai-agents"]
 categories = ["database-implementations"]
 
 [dependencies]
-sageant = { path = "../..", version = "0.6.1" }
-sageant-lexical = { path = "../sageant-lexical", version = "0.6.1" }
+sageant = { path = "../..", version = "0.7.0" }
+sageant-lexical = { path = "../sageant-lexical", version = "0.7.0" }
 persistant = { version = "0.29.2", features = ["registry-sqlite", "text-index"] }
 getrandom = "0.4"
 
+[features]
+# Hooks that let a test break a store on purpose (refuse a batch, write a raw key). Not default; a normal
+# dependency cannot reach them. The crate's own tests turn them on through the dev-dependency below.
+test-hooks = []
+
 [dev-dependencies]
 tempfile = "3"
+sageant-persistant = { path = ".", features = ["test-hooks"] }

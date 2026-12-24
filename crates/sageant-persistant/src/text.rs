@@ -76,6 +76,7 @@ impl PersistTextIndex {
     /// # Errors
     /// As `open`.
     #[doc(hidden)]
+    #[cfg(feature = "test-hooks")]
     pub fn open_without_erasing_for_test(
         backend_id: &str,
         endpoint: &Endpoint,
@@ -85,6 +86,7 @@ impl PersistTextIndex {
 
     /// Test only: make erased removals be refused as unsupported, as a backend that cannot overwrite would.
     #[doc(hidden)]
+    #[cfg(feature = "test-hooks")]
     pub fn refuse_erased_batches_for_test(&self, on: bool) {
         self.refuse_erased_for_test
             .store(on, std::sync::atomic::Ordering::SeqCst);
@@ -92,6 +94,7 @@ impl PersistTextIndex {
 
     /// Test only: whether removals still ask for erased batches.
     #[doc(hidden)]
+    #[cfg(feature = "test-hooks")]
     pub fn overwrites_on_remove_for_test(&self) -> bool {
         self.overwrite.load(std::sync::atomic::Ordering::SeqCst)
     }
