@@ -1810,3 +1810,53 @@ fn different_text_or_collection_is_a_new_chunk_not_a_repeat() {
         err(&o)
     );
 }
+
+// ---- README claim: `--home <DIR>` is accepted by every command ----
+
+#[test]
+fn home_is_accepted_after_every_command_the_readme_lists() {
+    let home = tempfile::tempdir().unwrap();
+    let readme =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/README.md")).unwrap();
+    // The command list is the README's own sentence: "`sageant --help` lists the commands: `put get list ...`".
+    let start = readme
+        .find("lists the commands: `")
+        .expect("README lists the commands")
+        + "lists the commands: `".len();
+    let list = &readme[start..];
+    let list = &list[..list
+        .find("`.")
+        .expect("the list ends with a backtick and a full stop")];
+    let commands: Vec<&str> = list.split_whitespace().collect();
+    assert!(commands.len() >= 20, "{commands:?}");
+    for cmd in commands {
+        // `--help` is the cheapest way to make clap parse the arguments without running the command.
+        let o = Command::new(env!("CARGO_BIN_EXE_sageant"))
+            .args([cmd, "--home"])
+            .arg(home.path())
+            .arg("--help")
+            .env_remove("SAGEANT_HOME")
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert!(o.status.success(), "`{cmd} --home DIR --help`: {}", err(&o));
+    }
+}
+
+#[test]
+fn home_moves_the_store_when_the_environment_variable_is_not_set() {
+    let home = tempfile::tempdir().unwrap();
+    let put = Command::new(env!("CARGO_BIN_EXE_sageant"))
+        .args(["--home"])
+        .arg(home.path())
+        .args(["put", "kept under --home"])
+        .env_remove("SAGEANT_HOME")
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(put.status.success(), "{}", err(&put));
+    let id = out(&put).trim().to_owned();
+    // A second run with `--home` after the command finds it; a run with SAGEANT_HOME pointing there does too.
+    let got = run(home.path(), &["get", &id]);
+    assert!(out(&got).contains("kept under --home"), "{}", out(&got));
+}

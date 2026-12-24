@@ -51,3 +51,21 @@ fn the_expected_pin_is_the_second_number_before_one_point_oh() {
     assert_eq!(expected_pin("0.12.3"), "0.12");
     assert_eq!(expected_pin("1.4.0"), "1");
 }
+
+#[test]
+fn the_readme_pin_for_epistemologicant_record_matches_cargo_toml() {
+    let readme =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/README.md")).unwrap();
+    let manifest =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml")).unwrap();
+    let dep = manifest
+        .lines()
+        .find(|l| l.starts_with("epistemologicant-record = "))
+        .expect("Cargo.toml has the dependency");
+    let version = dep.split('"').nth(1).unwrap();
+    let line = format!("epistemologicant-record = \"{version}\"");
+    assert!(
+        readme.lines().any(|l| l.starts_with(&line)),
+        "README should say `{line}`"
+    );
+}
