@@ -458,7 +458,7 @@ pub fn run(home: Option<PathBuf>, command: Command) -> Result<(), Failure> {
                 .share(&collection, &id, pin, now())
                 .map_err(|e| match e {
                     Error::NotFound => fail(format!(
-                        "no chunk is stored in the collection `{collection}`; a share never creates one, so put something there first"
+                        "no chunk is stored in the collection `{collection}`; a share never creates a collection, so add a chunk to it first"
                     )),
                     other => Failure::from(other),
                 })?;
