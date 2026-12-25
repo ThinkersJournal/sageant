@@ -36,3 +36,93 @@ fn a_listing_longer_than_one_scan_page_returns_every_chunk_once_in_order() {
         "same chunks, same order as the reference"
     );
 }
+
+mod text {
+    use persistant::registry::Endpoint;
+    use sageant::{ChunkId, ChunkRef};
+    use sageant_lexical::TextIndex;
+    use sageant_persistant::PersistTextIndex;
+
+    fn id(n: u16) -> ChunkId {
+        ChunkId::parse(&format!("{n:04x}").repeat(16)).unwrap()
+    }
+
+    /// `postings` reads the text layer in pages of 256 and follows `next`: a term in more chunks than one page must
+    /// come back once per chunk.
+    #[test]
+    fn a_term_in_more_chunks_than_one_postings_page_returns_one_posting_each() {
+        for backend in ["sqlite", "sqlite-secure"] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut ix =
+                PersistTextIndex::open(backend, &Endpoint::Path(dir.path().join("t.db"))).unwrap();
+            let chunks = 600u16; // more than two pages
+            for n in 0..chunks {
+                ix.index(
+                    &ChunkRef {
+                        id: id(n),
+                        version: 1,
+                    },
+                    "shared",
+                )
+                .unwrap();
+            }
+            let postings = ix.postings("shared").unwrap();
+            assert_eq!(
+                postings.len(),
+                usize::from(chunks),
+                "{backend}: one posting per chunk across pages"
+            );
+        }
+    }
+
+    /// `remove` deletes the chunk's documents 100 at a time (`plain_remove`, and the erasing call on `sqlite-secure`):
+    /// a chunk with more versions than one round leaves none of them, and leaves the other chunk's.
+    #[test]
+    fn removing_a_chunk_with_more_versions_than_one_round_removes_them_all_and_only_them() {
+        for backend in ["sqlite", "sqlite-secure"] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut ix =
+                PersistTextIndex::open(backend, &Endpoint::Path(dir.path().join("t.db"))).unwrap();
+            let versions = 250u32; // more than two rounds of 100
+            for v in 1..=versions {
+                ix.index(
+                    &ChunkRef {
+                        id: id(1),
+                        version: v,
+                    },
+                    "alpha beta",
+                )
+                .unwrap();
+            }
+            ix.index(
+                &ChunkRef {
+                    id: id(2),
+                    version: 1,
+                },
+                "alpha",
+            )
+            .unwrap();
+            assert_eq!(
+                ix.stats().unwrap().docs,
+                u64::from(versions) + 1,
+                "{backend}: setup"
+            );
+            ix.remove(&id(1)).unwrap();
+            assert_eq!(
+                ix.stats().unwrap().docs,
+                1,
+                "{backend}: every version of chunk 1 is gone, chunk 2 stays"
+            );
+            assert_eq!(
+                ix.postings("beta").unwrap().len(),
+                0,
+                "{backend}: no term of the removed chunk is left"
+            );
+            assert_eq!(
+                ix.postings("alpha").unwrap().len(),
+                1,
+                "{backend}: the other chunk's term is left"
+            );
+        }
+    }
+}
