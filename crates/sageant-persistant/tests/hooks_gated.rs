@@ -33,7 +33,7 @@ fn check(name: &str, feature: bool, body: &str) -> (bool, String) {
         .arg(dir.join("Cargo.toml"))
         .env(
             "CARGO_TARGET_DIR",
-            Path::new(env!("CARGO_TARGET_TMPDIR")).join("downstream-target"),
+            Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("downstream-target-{name}")),
         )
         .output()
         .unwrap();
@@ -52,7 +52,10 @@ const USES_PUBLIC: &str = "fn main() {\n    let _ = sageant_persistant::PersistS
 #[test]
 fn a_normal_dependency_cannot_call_a_test_hook() {
     let (ok, stderr) = check("hook-off", false, USES_HOOK);
-    assert!(!ok, "the hook must not be visible without the feature");
+    assert!(
+        !ok,
+        "the hook must not be visible without the feature; the child cargo printed: {stderr}"
+    );
     assert!(
         stderr.contains("refuse_all_batches_for_test"),
         "it must fail on the hook itself, not on something else: {stderr}"
