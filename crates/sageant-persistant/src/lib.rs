@@ -2531,6 +2531,11 @@ impl TrustStore for PersistStore {
     }
 }
 
+/// The README's example is compiled (not run) with the rest of the doctests, so it cannot drift from the API.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeExamples;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2601,8 +2606,3 @@ mod tests {
         assert!(matches!(bumped(Some(&vec![0xff])), Err(Error::Corrupt(_))));
     }
 }
-
-/// The README's example is compiled (not run) with the rest of the doctests, so it cannot drift from the API.
-#[cfg(doctest)]
-#[doc = include_str!("../README.md")]
-struct ReadmeExamples;
