@@ -355,3 +355,7 @@ Windows, `-j 2`, `--no-shuffle`, `--all-features`, `cargo mutants --workspace`, 
 **Timeouts (7):** the mutant makes the code never finish, so it is detected by the hang: `sageant-mcp` `fit` at `lib.rs:250` (2) and `PersistStore::list` at `lib.rs:1104` to `1107` (5).
 
 **Change since Run 23:** the population grew from 1628 to 1674 mutants and the missed count fell from 43 to 23, which is the 20 mutants Run 23's new tests killed (43 - 20 = 23). No mutant in `import`, `App::resolve` or the X4 and X5 code is missed.
+
+## Run 30: `put` and `share` after the repeat message, a subset (tree 4beb60dc)
+
+`cargo mutants --in-diff` over the `app.rs` diff of the docs branch (`put` same-text repeat, `share` error) lists 2 mutants, both whole-function replacements (`run` at `app.rs:355` and `put` at `app.rs:533`, each to `Ok(())`); the match arms inside them are not listed separately. Result: 2 tested, 2 caught, 0 missed, 0 unviable, 0 timeouts. Control: `cargo mutants --list` over `sageant-persistant/src/lib.rs` on the same tree lists 337 mutants, so the listing works. This is a subset, not a run of the whole file, and it was taken at 4beb60dc; the commits after it change one string literal and README text, which `cargo-mutants` does not mutate, and the later `hooks_gated` and doctest-position edits are test code and an attribute.
