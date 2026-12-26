@@ -2122,3 +2122,42 @@ fn serve_with_no_client_exits_with_the_message_the_readme_quotes() {
         err(&o)
     );
 }
+
+/// `maintain` starts above 75% of a collection's budget and archives down to 65%. Exactly 75% is comfortable and one
+/// byte more is pressured; the target is 65% of the budget; the plan leaves the collection at or under it. (Which chunk
+/// goes first is not pinned here: these chunks are the same age.)
+#[test]
+fn maintain_starts_above_75_percent_and_aims_for_65_percent_of_the_budget() {
+    let home = tempfile::tempdir().unwrap();
+    for c in ['a', 'b', 'c'] {
+        put(home.path(), &c.to_string().repeat(250));
+    }
+    assert!(
+        run(home.path(), &["budget", "notes", "1000"])
+            .status
+            .success()
+    );
+    let at_the_mark = out(&run(home.path(), &["maintain", "--dry-run"]));
+    assert!(
+        at_the_mark.contains("750 of 1000 bytes active (comfortable), target 650"),
+        "{at_the_mark}"
+    );
+    assert!(at_the_mark.contains("would archive 0"), "{at_the_mark}");
+    put(home.path(), "d"); // 751 bytes: one over the mark
+    let over = out(&run(home.path(), &["maintain", "--dry-run"]));
+    assert!(
+        over.contains("751 of 1000 bytes active (pressured), target 650"),
+        "{over}"
+    );
+    let leaving: u64 = over
+        .split("leaving ")
+        .nth(1)
+        .and_then(|r| r.split(' ').next())
+        .and_then(|n| n.parse().ok())
+        .unwrap_or_else(|| panic!("no 'leaving N bytes' in {over}"));
+    assert!(leaving <= 650, "the plan reaches the target: {over}");
+    assert!(
+        over.contains("would archive 1"),
+        "no more than needed: {over}"
+    );
+}
