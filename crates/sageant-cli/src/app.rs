@@ -12,8 +12,8 @@ mod maintain;
 use persistant::registry::Endpoint;
 use rmcp::ServiceExt;
 use sageant::{
-    Actor, ChunkId, ChunkRef, Error, Filter, LinkKind, NewChunk, Origin, PersonAuthority, Query,
-    Retriever, Status, Timestamp, Writer,
+    Actor, Chunk, ChunkId, ChunkRef, Error, Filter, LinkKind, NewChunk, Origin, PersonAuthority,
+    Query, Retriever, Status, Timestamp, Writer,
 };
 use sageant_lexical::{LexicalRetriever, TextIndex};
 use sageant_mcp::{Grants, McpServer, Tools};
@@ -453,7 +453,15 @@ pub fn run(home: Option<PathBuf>, command: Command) -> Result<(), Failure> {
             pin,
         } => {
             let id = app.resolve(&id)?;
-            app.store.share(&collection, &id, pin, now())?;
+            // The id resolved above, so a `NotFound` here is the target: a share never creates a collection.
+            app.store
+                .share(&collection, &id, pin, now())
+                .map_err(|e| match e {
+                    Error::NotFound => fail(format!(
+                        "no chunk is stored in the collection `{collection}`; a share never creates a collection, so add a chunk to it first"
+                    )),
+                    other => Failure::from(other),
+                })?;
             Ok(())
         }
         Command::Unshare { id, collection } => {
@@ -532,16 +540,28 @@ fn put(
         text
     };
     let actor = app.actor.clone();
-    let r = Writer::put(
-        &mut app.store,
-        NewChunk::new(collection, kind, &text, Origin::User, source),
-        &actor,
-        now(),
-    )?;
-    app.retriever.index_mut().index(&r, &text)?;
-    println!("{}", r.id.as_str());
-    eprintln!("stored in {collection} (version {})", r.version);
-    Ok(())
+    let new = NewChunk::new(collection, kind, &text, Origin::User, source);
+    // A chunk's id comes from its collection and its text, so the same text again is the same chunk: say so.
+    let same = Chunk::first_version(new.clone(), now()).map(|c| c.id().clone());
+    match Writer::put(&mut app.store, new, &actor, now()) {
+        Ok(r) => {
+            app.retriever.index_mut().index(&r, &text)?;
+            println!("{}", r.id.as_str());
+            eprintln!("stored in {collection} (version {})", r.version);
+            Ok(())
+        }
+        Err(Error::Conflict { expected: 0, .. }) => {
+            let id = same.map_err(Failure::from)?;
+            let version = app.store.get(&id)?.version();
+            println!("{}", id.as_str());
+            eprintln!(
+                "already stored as {} in {collection} (version {version})",
+                id.as_str()
+            );
+            Ok(())
+        }
+        Err(e) => Err(Failure::from(e)),
+    }
 }
 
 fn get(app: &App, id: &str, version: Option<u32>) -> Result<(), Failure> {

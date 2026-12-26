@@ -1717,3 +1717,190 @@ fn add_counts_a_file_whose_text_is_not_nfc_as_unreadable_and_adds_the_others() {
         err(&o)
     );
 }
+
+#[test]
+fn readme_trust_example_prints_what_the_readme_shows() {
+    let home = tempfile::tempdir().unwrap();
+    // `put` prints only the id on stdout; where it was stored goes to stderr.
+    let o = run(
+        home.path(),
+        &["put", "water boils at 100 C", "--source", "me"],
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(err(&o).trim(), "stored in notes (version 1)");
+    let claim = out(&o).trim().to_owned();
+    let textbook = put_from(home.path(), "a textbook says so", "textbook");
+
+    let before = out(&run(home.path(), &["trust", &claim]));
+    assert_eq!(
+        before,
+        "level: unproven\n\
+         independent supporters: 0, independent contradictions: 0\n\
+         - source has the owner's configured day-one prior\n\
+         - 0 independent supporter(s), 0 independent contradiction(s)\n"
+    );
+    let l = run(home.path(), &["link", &claim, "CorroboratedBy", &textbook]);
+    assert!(l.status.success() && out(&l).is_empty(), "{}", err(&l));
+    let after = out(&run(home.path(), &["trust", &claim]));
+    assert_eq!(
+        after,
+        "level: corroborated\n\
+         independent supporters: 1, independent contradictions: 0\n\
+         - source has the owner's configured day-one prior\n\
+         - 1 independent supporter(s), 0 independent contradiction(s)\n"
+    );
+}
+
+// ---- putting text that is already stored ----
+
+#[test]
+fn putting_the_same_text_twice_says_it_is_already_stored_and_succeeds() {
+    let home = tempfile::tempdir().unwrap();
+    let first = run(home.path(), &["put", "owls hunt at night"]);
+    assert!(first.status.success(), "{}", err(&first));
+    let id = out(&first).trim().to_owned();
+
+    let again = run(home.path(), &["put", "owls hunt at night"]);
+    // The same content address, so the put is idempotent: exit 0, the same id on stdout.
+    assert!(again.status.success(), "{}", err(&again));
+    assert_eq!(out(&again).trim(), id);
+    let e = err(&again);
+    assert!(
+        e.trim() == format!("already stored as {id} in notes (version 1)"),
+        "{e}"
+    );
+    // The old, internal-sounding message is gone.
+    assert!(
+        !e.contains("conflict") && !e.contains("expected version"),
+        "{e}"
+    );
+}
+
+#[test]
+fn putting_stored_text_again_with_another_source_keeps_the_first_and_says_so() {
+    let home = tempfile::tempdir().unwrap();
+    let id = put_from(home.path(), "water boils at 100 C", "first-source");
+    let again = run(
+        home.path(),
+        &["put", "water boils at 100 C", "--source", "second-source"],
+    );
+    assert!(again.status.success(), "{}", err(&again));
+    assert_eq!(out(&again).trim(), id);
+    assert!(err(&again).contains("already stored as"), "{}", err(&again));
+    let got = out(&run(home.path(), &["get", &id]));
+    assert!(
+        got.contains("first-source") && !got.contains("second-source"),
+        "{got}"
+    );
+}
+
+#[test]
+fn different_text_or_collection_is_a_new_chunk_not_a_repeat() {
+    let home = tempfile::tempdir().unwrap();
+    let a = put(home.path(), "one text");
+    let b = put(home.path(), "another text");
+    assert_ne!(a, b);
+    // The same text in another collection has another id, so it is stored, not reported as present.
+    let o = run(home.path(), &["put", "one text", "--collection", "other"]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert_ne!(out(&o).trim(), a);
+    assert!(
+        err(&o).contains("stored in other (version 1)"),
+        "{}",
+        err(&o)
+    );
+}
+
+// ---- README claim: `--home <DIR>` is accepted by every command ----
+
+#[test]
+fn home_is_accepted_after_every_command_the_readme_lists() {
+    let home = tempfile::tempdir().unwrap();
+    let readme =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/README.md")).unwrap();
+    // The command list is the README's own sentence: "`sageant --help` lists the commands: `put get list ...`".
+    let start = readme
+        .find("lists the commands: `")
+        .expect("README lists the commands")
+        + "lists the commands: `".len();
+    let list = &readme[start..];
+    let list = &list[..list
+        .find("`.")
+        .expect("the list ends with a backtick and a full stop")];
+    let commands: Vec<&str> = list.split_whitespace().collect();
+    assert!(commands.len() >= 20, "{commands:?}");
+    for cmd in commands {
+        // `--help` is the cheapest way to make clap parse the arguments without running the command.
+        let o = Command::new(env!("CARGO_BIN_EXE_sageant"))
+            .args([cmd, "--home"])
+            .arg(home.path())
+            .arg("--help")
+            .env_remove("SAGEANT_HOME")
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert!(o.status.success(), "`{cmd} --home DIR --help`: {}", err(&o));
+    }
+}
+
+#[test]
+fn home_moves_the_store_when_the_environment_variable_is_not_set() {
+    let home = tempfile::tempdir().unwrap();
+    let put = Command::new(env!("CARGO_BIN_EXE_sageant"))
+        .args(["--home"])
+        .arg(home.path())
+        .args(["put", "kept under --home"])
+        .env_remove("SAGEANT_HOME")
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(put.status.success(), "{}", err(&put));
+    let id = out(&put).trim().to_owned();
+    // A second run with `--home` after the command finds it; a run with SAGEANT_HOME pointing there does too.
+    let got = run(home.path(), &["get", &id]);
+    assert!(out(&got).contains("kept under --home"), "{}", out(&got));
+}
+
+// ---- README claims: `share` into a collection nothing is in says so; the first `--save` raises the format marker ----
+
+#[test]
+fn sharing_into_a_collection_nothing_is_in_names_that_collection_not_the_chunk() {
+    let home = tempfile::tempdir().unwrap();
+    let mine = put_in(home.path(), "a note", "notes");
+    let o = run(home.path(), &["share", &mine, "nowhere"]);
+    assert_eq!(o.status.code(), Some(1));
+    let e = err(&o);
+    assert!(e.contains("nowhere"), "names the collection: {e}");
+    assert!(
+        !e.contains("no such chunk"),
+        "does not blame the chunk: {e}"
+    );
+    // An unknown chunk still names the id it could not find, not a collection.
+    let o = run(home.path(), &["share", "ffffffff", "notes"]);
+    assert!(
+        err(&o).contains("no chunk starts with \"ffffffff\""),
+        "{}",
+        err(&o)
+    );
+}
+
+fn format_marker(home: &std::path::Path) -> Option<u32> {
+    let (store, _) = sageant_persistant::PersistStore::open_chosen(
+        &persistant::registry::Endpoint::Path(home.join("store.db")),
+    )
+    .unwrap();
+    store.store_format().unwrap()
+}
+
+#[test]
+fn the_first_trust_save_raises_the_store_format_marker_to_two() {
+    let home = tempfile::tempdir().unwrap();
+    let claim = put_from(home.path(), "the claim", "me");
+    assert_eq!(format_marker(home.path()), Some(1));
+    let o = run(home.path(), &["trust", &claim]); // without --save nothing is stored
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(format_marker(home.path()), Some(1));
+    let o = run(home.path(), &["trust", "--save", &claim]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(format_marker(home.path()), Some(2));
+}
