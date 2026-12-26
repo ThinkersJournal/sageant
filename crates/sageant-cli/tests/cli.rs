@@ -2161,3 +2161,36 @@ fn maintain_starts_above_75_percent_and_aims_for_65_percent_of_the_budget() {
         "no more than needed: {over}"
     );
 }
+
+/// `--home DIR` puts the store in DIR for the commands that need no other argument, even when `SAGEANT_HOME` names
+/// another directory: the store appears in DIR and not in the one the environment names. (The README's list of commands is
+/// checked against `--help` elsewhere; this is the effect.)
+#[test]
+fn home_puts_the_store_where_it_says_and_not_where_the_environment_says() {
+    for cmd in [
+        &["list"][..],
+        &["info"],
+        &["budget"],
+        &["reindex"],
+        &["export"],
+        &["maintain", "--dry-run"],
+    ] {
+        let env_home = tempfile::tempdir().unwrap();
+        let flag_home = tempfile::tempdir().unwrap();
+        let o = sageant(env_home.path())
+            .arg("--home")
+            .arg(flag_home.path())
+            .args(cmd)
+            .output()
+            .unwrap();
+        assert!(o.status.success(), "{cmd:?}: {}", err(&o));
+        assert!(
+            flag_home.path().join("backend").exists(),
+            "{cmd:?}: the store is in the --home directory"
+        );
+        assert!(
+            !env_home.path().join("backend").exists(),
+            "{cmd:?}: nothing was written where SAGEANT_HOME points"
+        );
+    }
+}
