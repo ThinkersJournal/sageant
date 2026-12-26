@@ -359,3 +359,11 @@ Windows, `-j 2`, `--no-shuffle`, `--all-features`, `cargo mutants --workspace`, 
 ## Run 30: `put` and `share` after the repeat message, a subset (tree 4beb60dc)
 
 `cargo mutants --in-diff` over the `app.rs` diff of the docs branch (`put` same-text repeat, `share` error) lists 2 mutants, both whole-function replacements (`run` at `app.rs:355` and `put` at `app.rs:533`, each to `Ok(())`); the match arms inside them are not listed separately. Result: 2 tested, 2 caught, 0 missed, 0 unviable, 0 timeouts. Control: `cargo mutants --list` over `sageant-persistant/src/lib.rs` on the same tree lists 337 mutants, so the listing works. This is a subset, not a run of the whole file, and it was taken at 4beb60dc; the commits after it change one string literal and README text, which `cargo-mutants` does not mutate, and the later `hooks_gated` and doctest-position edits are test code and an attribute.
+
+## Run 31: everything changed in `src` since Run 29, per package (tree aeb05134)
+
+`cargo mutants --in-diff` over the `src` diff from the Run 29 tree (c109753, the 0.6.0 code) to aeb05134, `-p sageant-cli -p sageant-persistant`, `--all-features`, `-j 1`, `--no-shuffle`. **24 mutants** (18 in `sageant-cli`, 6 in `sageant-persistant`; `sageant-mcp`, `sageant-lexical`, `sageant-trust` and the root crate list 0). **22 caught, 2 unviable, 0 missed, 0 timeouts** (22 + 2 + 0 + 0 = 24); 14 minutes of testing after a 166 s build and 194 s baseline.
+
+Unviable (2): `add.rs:62:5` `real_kind` to `Ok(Default::default())` and `PersistStore::open_with` to `Ok(Default::default())` (the mutated code does not compile, which is what unviable means).
+
+Control: `cargo mutants --list` over all of `add.rs` finds 43 mutants, so the list query works. A bare `--in-diff` without `-p` looks only at the root crate and reports "No mutants to filter"; that was not a result, which is why this run names its packages. The tests added after this tree (the CLI claim pins) are not mutated here: they add test code only.
