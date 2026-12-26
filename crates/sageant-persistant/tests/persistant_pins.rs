@@ -37,6 +37,17 @@ fn a_listing_longer_than_one_scan_page_returns_every_chunk_once_in_order() {
     );
 }
 
+/// `Debug` is the only reader of the backend id: it must name the backend the store was opened on, so a log line says
+/// which backend a store is on. A `persistant` that changes what `id()` returns shows red here.
+#[test]
+fn the_debug_text_names_the_backend_the_store_was_opened_on() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = PersistStore::open("sqlite", &Endpoint::Path(dir.path().join("sageant.db"))).unwrap();
+    let text = format!("{p:?}");
+    assert!(text.starts_with("PersistStore {"), "got {text}");
+    assert!(text.contains("backend: \"sqlite\""), "got {text}");
+}
+
 mod text {
     use persistant::registry::Endpoint;
     use sageant::{ChunkId, ChunkRef};
