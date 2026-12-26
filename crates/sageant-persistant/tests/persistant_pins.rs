@@ -48,6 +48,41 @@ fn the_debug_text_names_the_backend_the_store_was_opened_on() {
     assert!(text.contains("backend: \"sqlite\""), "got {text}");
 }
 
+/// `kv.put` and `kv.delete` are called only by the test hooks. A raw put must be stored whole, a second put under the
+/// same key must replace it, and a delete must remove exactly that key and no other; deleting a key that is not there
+/// must change nothing.
+#[test]
+fn a_raw_put_is_stored_replaced_and_deleted_by_its_own_key_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = PersistStore::open("sqlite", &Endpoint::Path(dir.path().join("sageant.db"))).unwrap();
+    let find = |key: &str| {
+        p.dump_all_for_test()
+            .unwrap()
+            .into_iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v)
+    };
+    p.put_raw_for_test("pin/a", b"one".to_vec());
+    p.put_raw_for_test("pin/b", b"other".to_vec());
+    assert_eq!(find("pin/a"), Some(b"one".to_vec()));
+    p.put_raw_for_test("pin/a", b"two".to_vec());
+    assert_eq!(find("pin/a"), Some(b"two".to_vec()), "a put replaces");
+    let before = p.dump_all_for_test().unwrap();
+    p.delete_raw_for_test("pin/missing");
+    assert_eq!(
+        p.dump_all_for_test().unwrap(),
+        before,
+        "a delete of nothing changes nothing"
+    );
+    p.delete_raw_for_test("pin/a");
+    assert_eq!(find("pin/a"), None, "the deleted key is gone");
+    assert_eq!(
+        find("pin/b"),
+        Some(b"other".to_vec()),
+        "the other key stays"
+    );
+}
+
 mod text {
     use persistant::registry::Endpoint;
     use sageant::{ChunkId, ChunkRef};
