@@ -2011,3 +2011,114 @@ fn link_refuses_a_kind_it_does_not_know_and_links_nothing() {
         "nothing was linked"
     );
 }
+
+/// A home that holds `put("version one")` with a second version `version two`, made by importing a hand-written export
+/// (the CLI has no way to write a second version).
+fn home_with_two_versions() -> (tempfile::TempDir, String) {
+    let a = tempfile::tempdir().unwrap();
+    let b = tempfile::tempdir().unwrap();
+    let id = put(a.path(), "version one");
+    let dump = format!(
+        "{{\"sageant_export\":1}}\n{}",
+        [
+            serde_json::json!({"type":"chunk","id":id,"version":1,"collection":"notes","kind":"note","content":"version one","origin":"User","source":"cli","status":"Active","created_at":1}),
+            serde_json::json!({"type":"chunk","id":id,"version":2,"collection":"notes","kind":"note","content":"version two","origin":"User","source":"cli","status":"Active","created_at":2}),
+        ]
+        .iter()
+        .map(|v| format!("{v}\n"))
+        .collect::<String>()
+    );
+    let file = a.path().join("two.jsonl");
+    std::fs::write(&file, dump).unwrap();
+    assert!(
+        run(b.path(), &["import", file.to_str().unwrap()])
+            .status
+            .success()
+    );
+    (b, id)
+}
+
+/// `share --pin N` shows that version in the other collection whatever the newest becomes; a plain `share` follows the
+/// newest version.
+#[test]
+fn a_pinned_share_shows_its_version_and_a_plain_share_follows_the_newest() {
+    let (home, id) = home_with_two_versions();
+    put_in(home.path(), "seed", "team");
+    let pinned = run(home.path(), &["share", &id, "team", "--pin", "1"]);
+    assert!(pinned.status.success(), "{}", err(&pinned));
+    let line = |h: &std::path::Path| {
+        out(&run(h, &["list", "--collection", "team"]))
+            .lines()
+            .find(|l| l.contains("[shared from notes]"))
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let shown = line(home.path());
+    assert!(
+        shown.contains("v1") && shown.contains("version one"),
+        "{shown}"
+    );
+    assert!(run(home.path(), &["unshare", &id, "team"]).status.success());
+    assert!(run(home.path(), &["share", &id, "team"]).status.success());
+    let shown = line(home.path());
+    assert!(
+        shown.contains("v2") && shown.contains("version two"),
+        "{shown}"
+    );
+}
+
+/// `unshare` removes the listing and nothing else: the chunk is still there in its home collection.
+#[test]
+fn unshare_leaves_the_chunk_itself_readable_and_listed_at_home() {
+    let home = tempfile::tempdir().unwrap();
+    let id = put(home.path(), "stays where it is");
+    put_in(home.path(), "seed", "team");
+    assert!(run(home.path(), &["share", &id, "team"]).status.success());
+    assert!(run(home.path(), &["unshare", &id, "team"]).status.success());
+    let got = out(&run(home.path(), &["get", &id]));
+    assert!(
+        got.contains("stays where it is") && got.contains("collection: notes"),
+        "{got}"
+    );
+    assert!(
+        out(&run(home.path(), &["list", "--collection", "notes"])).contains(&id),
+        "still listed at home"
+    );
+    assert!(
+        !out(&run(home.path(), &["list", "--collection", "team"])).contains(&id),
+        "no longer listed in team"
+    );
+}
+
+/// `links` shows a link from the chunk and a link made to it, so the target side sees it too.
+#[test]
+fn links_shows_a_link_made_to_the_chunk_as_well_as_from_it() {
+    let home = tempfile::tempdir().unwrap();
+    let a = put(home.path(), "source chunk");
+    let b = put(home.path(), "target chunk");
+    assert!(
+        run(home.path(), &["link", &a, "Related", &b])
+            .status
+            .success()
+    );
+    let line = format!("{a} --Related--> {b}");
+    assert_eq!(out(&run(home.path(), &["links", &a])).trim(), line);
+    assert_eq!(
+        out(&run(home.path(), &["links", &b])).trim(),
+        line,
+        "the target sees the link made to it"
+    );
+}
+
+/// The README says `serve` run by hand with no client exits at once with this message.
+#[test]
+fn serve_with_no_client_exits_with_the_message_the_readme_quotes() {
+    let home = tempfile::tempdir().unwrap();
+    let o = run(home.path(), &["serve"]);
+    assert_eq!(o.status.code(), Some(1), "{}", err(&o));
+    assert!(
+        err(&o).contains("cannot start the MCP server: connection closed: initialize request"),
+        "{}",
+        err(&o)
+    );
+}
