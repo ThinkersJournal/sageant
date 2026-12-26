@@ -109,7 +109,7 @@ enum Command {
     /// Make a chunk unretrievable. A minimal tombstone is left; the storage backend may keep old pages until it is
     /// compacted, so this is "unretrievable", not "erased".
     Forget {
-        /// The chunk id or a unique prefix of it. Forgetting is one-way: the chunk cannot be fetched again.
+        /// The chunk id or a unique prefix of it. Forgetting makes the chunk unretrievable; putting the same text again stores it again.
         id: String,
         /// Why.
         #[arg(long, default_value = "")]

@@ -2297,3 +2297,24 @@ fn a_search_line_is_a_score_then_the_chunk_id_then_a_snippet() {
         }
     }
 }
+
+#[test]
+fn forget_help_says_putting_the_same_text_again_stores_it_again() {
+    let home = tempfile::tempdir().unwrap();
+    let help = out(&run(home.path(), &["forget", "--help"]));
+    assert!(
+        help.contains("unretrievable") && help.contains("putting the same text again stores it again"),
+        "{help}"
+    );
+    assert!(!help.contains("cannot be fetched again"), "{help}");
+
+    let id = put(home.path(), "a note to forget and write again");
+    assert!(run(home.path(), &["forget", &id]).status.success());
+    assert!(!run(home.path(), &["get", &id]).status.success(), "forgotten: get fails");
+    let again = run(home.path(), &["put", "a note to forget and write again"]);
+    assert!(again.status.success(), "{}", err(&again));
+    assert_eq!(out(&again).trim(), id, "the same text has the same id");
+    assert!(err(&again).contains("stored in notes (version 1)"), "{}", err(&again));
+    let got = run(home.path(), &["get", &id]);
+    assert!(got.status.success() && out(&got).contains("a note to forget and write again"), "{}", out(&got));
+}

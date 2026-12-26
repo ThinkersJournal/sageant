@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The forget help and README now say that putting the same text again stores it again. The earlier wording of the forget help ("Forgetting is one way: the chunk cannot be fetched again") was incorrect; it now says that forget makes the chunk unretrievable and putting the same text again stores it again.
+
 ## 0.7.1 - 2026-12-25 (allocated by pm-assist; message wording, docs and dependency floor, not breaking)
 
 - `sageant put` of text that is already in the collection succeeds (exit 0): it prints the existing chunk's id on standard output and `already stored as <id> in notes (version 1)` on standard error, and keeps the first source. The same text in another collection is a new chunk.

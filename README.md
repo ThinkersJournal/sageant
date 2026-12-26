@@ -55,7 +55,7 @@ them all.
 A note on what is shared: `forget` and `purge` act on this store only. Anything you have exported, copied or shared outside it, and anything shared publicly, should be assumed to stay known; anything shared publicly should be assumed to remain among public knowledge forever. What has been communicated cannot be stopped from circulating, and sageant does not try to engineer around that. Today data leave a store through `export`, the commands that print it and the MCP tools you grant; sageant has no public sharing.
 
 After a `forget`, `sageant get <id>` and `sageant history <id>` answer "that chunk was forgotten (it is unretrievable)", and `list` and `search` no longer show it: the tombstone is what makes
-that answer possible, and it holds no text.
+that answer possible, and it holds no text. `forget` makes the chunk unretrievable; putting the same text again stores it again, under the same id.
 
 ## Keeping within a budget
 
