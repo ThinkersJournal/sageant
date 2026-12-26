@@ -1904,3 +1904,110 @@ fn the_first_trust_save_raises_the_store_format_marker_to_two() {
     assert!(o.status.success(), "{}", err(&o));
     assert_eq!(format_marker(home.path()), Some(2));
 }
+
+/// `get --version N` shows that version, not the current one; a version that does not exist is refused.
+#[test]
+fn get_with_a_version_shows_that_version_and_not_the_current_one() {
+    let a = tempfile::tempdir().unwrap();
+    let b = tempfile::tempdir().unwrap();
+    let id = put(a.path(), "version one");
+    let dump = format!(
+        "{{\"sageant_export\":1}}\n{}",
+        [
+            serde_json::json!({"type":"chunk","id":id,"version":1,"collection":"notes","kind":"note","content":"version one","origin":"User","source":"cli","status":"Active","created_at":1}),
+            serde_json::json!({"type":"chunk","id":id,"version":2,"collection":"notes","kind":"note","content":"version two","origin":"User","source":"cli","status":"Active","created_at":2}),
+        ]
+        .iter()
+        .map(|v| format!("{v}\n"))
+        .collect::<String>()
+    );
+    let file = a.path().join("two.jsonl");
+    std::fs::write(&file, dump).unwrap();
+    assert!(
+        run(b.path(), &["import", file.to_str().unwrap()])
+            .status
+            .success()
+    );
+    let current = out(&run(b.path(), &["get", &id]));
+    assert!(
+        current.contains("version: 2") && current.contains("version two"),
+        "{current}"
+    );
+    let first = run(b.path(), &["get", &id, "--version", "1"]);
+    assert!(first.status.success(), "{}", err(&first));
+    let first = out(&first);
+    assert!(
+        first.contains("version: 1") && first.contains("version one"),
+        "{first}"
+    );
+    assert!(!first.contains("version two"), "{first}");
+    let missing = run(b.path(), &["get", &id, "--version", "9"]);
+    assert!(!missing.status.success(), "{}", out(&missing));
+}
+
+/// `search --limit N` shows at most N results; without it more come back.
+#[test]
+fn search_limit_shows_at_most_that_many_results() {
+    let home = tempfile::tempdir().unwrap();
+    let ids: Vec<String> = (0..3)
+        .map(|i| put(home.path(), &format!("limitword number {i}")))
+        .collect();
+    let shown = |args: &[&str]| {
+        let o = run(home.path(), args);
+        assert!(o.status.success(), "{}", err(&o));
+        let text = out(&o);
+        ids.iter().filter(|id| text.contains(&id[..16])).count()
+    };
+    assert_eq!(shown(&["search", "limitword"]), 3);
+    assert_eq!(shown(&["search", "limitword", "--limit", "2"]), 2);
+    assert_eq!(shown(&["search", "limitword", "--limit", "1"]), 1);
+}
+
+/// `put -` reads the text from standard input, so it stores exactly what `put <text>` stores: the same id.
+#[test]
+fn put_dash_reads_the_text_from_standard_input() {
+    let home = tempfile::tempdir().unwrap();
+    let mut child = sageant(home.path())
+        .args(["put", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"text that came in on standard input")
+        .unwrap();
+    let piped = child.wait_with_output().unwrap();
+    assert!(piped.status.success(), "{}", err(&piped));
+    let id = out(&piped).trim().to_owned();
+    assert_eq!(id.len(), 64, "{id:?}");
+    let shown = out(&run(home.path(), &["get", &id]));
+    assert!(
+        shown.contains("text that came in on standard input"),
+        "{shown}"
+    );
+    let again = run(home.path(), &["put", "text that came in on standard input"]);
+    assert_eq!(out(&again).trim(), id, "the same text is the same chunk");
+}
+
+/// A link kind is spelled exactly; any other spelling is refused and nothing is linked.
+#[test]
+fn link_refuses_a_kind_it_does_not_know_and_links_nothing() {
+    let home = tempfile::tempdir().unwrap();
+    let a = put(home.path(), "one");
+    let b = put(home.path(), "two");
+    let bad = run(home.path(), &["link", &a, "Bogus", &b]);
+    assert!(!bad.status.success(), "{}", out(&bad));
+    assert!(
+        err(&bad).contains("Related"),
+        "names the kinds: {}",
+        err(&bad)
+    );
+    assert!(
+        !out(&run(home.path(), &["links", &a])).contains("Bogus"),
+        "nothing was linked"
+    );
+}
