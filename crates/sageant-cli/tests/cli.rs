@@ -2194,3 +2194,58 @@ fn home_puts_the_store_where_it_says_and_not_where_the_environment_says() {
         );
     }
 }
+
+/// `add` takes `txt` and `md` files by default (whatever the case of the extension), gives them the kind `note` unless
+/// `--kind` says otherwise, and takes other extensions only when `--ext` names them.
+#[test]
+fn add_takes_txt_and_md_by_default_and_gives_them_the_kind_asked_for() {
+    let folder = tempfile::tempdir().unwrap();
+    for (name, text) in [
+        ("a.txt", "plain text body"),
+        ("b.md", "markdown body"),
+        ("c.TXT", "shouting extension body"),
+        ("d.rs", "rust source body"),
+    ] {
+        std::fs::write(folder.path().join(name), text).unwrap();
+    }
+    let dir = folder.path().to_str().unwrap();
+
+    let default = tempfile::tempdir().unwrap();
+    let o = run(default.path(), &["add", dir]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert!(err(&o).contains("added 3 "), "{}", err(&o));
+    let listed = out(&run(default.path(), &["list"]));
+    assert_eq!(listed.lines().count(), 3, "{listed}");
+    assert!(
+        listed.lines().all(|l| l.contains("notes/note")),
+        "the default kind is note: {listed}"
+    );
+    assert!(
+        !listed.contains("rust source body"),
+        "control: .rs is left out"
+    );
+
+    let kinded = tempfile::tempdir().unwrap();
+    assert!(
+        run(kinded.path(), &["add", dir, "--kind", "doc"])
+            .status
+            .success()
+    );
+    let listed = out(&run(kinded.path(), &["list"]));
+    assert!(
+        listed.lines().count() == 3 && listed.lines().all(|l| l.contains("notes/doc")),
+        "{listed}"
+    );
+
+    let only_rs = tempfile::tempdir().unwrap();
+    assert!(
+        run(only_rs.path(), &["add", dir, "--ext", "rs"])
+            .status
+            .success()
+    );
+    let listed = out(&run(only_rs.path(), &["list"]));
+    assert!(
+        listed.lines().count() == 1 && listed.contains("rust source body"),
+        "{listed}"
+    );
+}
