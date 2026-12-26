@@ -2249,3 +2249,51 @@ fn add_takes_txt_and_md_by_default_and_gives_them_the_kind_asked_for() {
         "{listed}"
     );
 }
+
+/// Each `search` line is a score, the chunk id and a snippet, in that order; a long text is cut with `...`, a short one
+/// is shown whole. (The score's value is the retriever's business, so only its shape is pinned.)
+#[test]
+fn a_search_line_is_a_score_then_the_chunk_id_then_a_snippet() {
+    let home = tempfile::tempdir().unwrap();
+    let long = "ownership is the rule the borrow checker enforces across every Rust program you will write";
+    let short = "ownership in brief";
+    let long_id = put(home.path(), long);
+    let short_id = put(home.path(), short);
+    put(home.path(), "tomatoes need sun and water");
+    let found = out(&run(home.path(), &["search", "ownership"]));
+    let lines: Vec<&str> = found.lines().collect();
+    assert_eq!(lines.len(), 2, "{found}");
+    let by_id = |id: &str| {
+        lines
+            .iter()
+            .find(|l| l.contains(id))
+            .unwrap_or_else(|| panic!("no line for {id} in {found}"))
+            .to_string()
+    };
+    for (id, text, cut) in [(&long_id, long, true), (&short_id, short, false)] {
+        let line = by_id(id);
+        let mut parts = line.trim_start().splitn(3, "  ");
+        let score: u32 = parts
+            .next()
+            .unwrap()
+            .parse()
+            .unwrap_or_else(|_| panic!("score first: {line}"));
+        assert!(score > 0, "{line}");
+        assert_eq!(
+            parts.next().unwrap(),
+            id,
+            "the id is the second column: {line}"
+        );
+        let snippet = parts.next().unwrap();
+        if cut {
+            assert!(snippet.ends_with("..."), "a long text is cut: {line}");
+            assert!(snippet.len() < text.len(), "{line}");
+            assert!(
+                text.starts_with(snippet.trim_end_matches("...").trim_end()),
+                "{line}"
+            );
+        } else {
+            assert_eq!(snippet, text, "a short text is whole: {line}");
+        }
+    }
+}
