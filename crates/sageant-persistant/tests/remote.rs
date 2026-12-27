@@ -458,3 +458,49 @@ fn raising_a_store_to_the_newest_format_leaves_everything_already_in_it_unchange
     assert_eq!(snap(&again), before, "and after a reopen");
     assert_eq!(again.store_format().unwrap(), Some(STORE_FORMAT));
 }
+
+/// Design note section 7 on the durable store: a remote link changes no confidence, worth or local link list.
+#[test]
+fn a_remote_link_changes_no_confidence_worth_or_local_link_list() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = open(&dir);
+    let a = put(&p, "the claim");
+    let b = put(&p, "a neighbour");
+    p.link(&a, LinkKind::Related, &b, Timestamp(2)).unwrap();
+    let now = Timestamp(1_000);
+    let params = sageant::WorthParams::new(100);
+    let read = |p: &PersistStore| {
+        (
+            p.confidence(&a).unwrap(),
+            sageant::worth_of(p, &a, now, &params).unwrap().score_bp(),
+            p.links_from(&a).unwrap().len(),
+            p.links_to(&b).unwrap().len(),
+        )
+    };
+    let before = read(&p);
+    for (i, kind) in [
+        LinkKind::Cites,
+        LinkKind::Related,
+        LinkKind::CorroboratedBy,
+        LinkKind::ContradictedBy,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let stub = Stub::new("their title", "their snippet").unwrap();
+        p.link_remote(
+            &a,
+            kind,
+            &remote(b"other", &format!("far{i}")),
+            Some(stub),
+            Timestamp(3),
+        )
+        .unwrap();
+    }
+    assert_eq!(
+        p.remote_links_from(&a).unwrap().len(),
+        4,
+        "the links are there"
+    );
+    assert_eq!(before, read(&p));
+}
