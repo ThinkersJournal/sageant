@@ -40,8 +40,16 @@ score, off unless the owner sets it). Reason: only saved snapshots carry trust, 
 less worthy than rated ones; a setting lets the owner opt in on a store where they rate what they keep. Treat a re-put of
 forgotten text as an ordinary write into the top store, and keep the size scan until PersistAnt offers a stored-bytes row.
 
-## Open questions this leaves for the reader
+## Answers
 
-1. Is a settable trust weight acceptable, or should trust stay out of worth (option c of Q2)?
-2. Is a re-put after an automatic forget a plain write (recommended) or a promotion?
-3. Should sageant ask the PersistAnt lane for a stored-bytes row now, or after the note is accepted?
+Answered by pm-ants on 2026-12-27 (a cluster answer on the addendum alone; pm-ants had not yet read the base note and says
+so if the base note changes one):
+
+1. Yes: a settable, bounded trust weight, off by default, never above a fixed share of the score. Trust stays a tiebreak on
+   demotion order and never on survival (Q3 holds).
+2. A re-put of forgotten text is a plain write into the top store, not a promotion.
+3. Ask the PersistAnt lane for a stored-bytes row after the base note is accepted.
+
+## Questions that remain
+
+Only what the base note's reader changes: pm-ants has still to read `DESIGN-PREWARM-AND-EVICT.md` itself.
