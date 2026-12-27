@@ -2364,3 +2364,46 @@ fn maintain_archives_the_chunk_of_lowest_worth_first_not_the_oldest() {
     assert!(!status(&a).contains("status: Archived"), "{}", status(&a));
     assert!(!status(&b).contains("status: Archived"), "{}", status(&b));
 }
+
+// ---- README claims: the forget and unarchive usage, and what a re-put after a forget is ----
+
+#[test]
+fn the_readme_shows_forget_and_unarchive_with_an_id_and_says_what_a_re_put_is() {
+    let readme =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../README.md")).unwrap();
+    for usage in [
+        "`unarchive <id>`",
+        "`forget <id> [--reason <why>]`",
+        "none of the old history, links or trust",
+        "an id you have already given out still answers \"forgotten\"",
+        "`sageant share` only lists a chunk in another collection of the same store",
+    ] {
+        assert!(readme.contains(usage), "README lacks {usage:?}");
+    }
+    let home = tempfile::tempdir().unwrap();
+    for cmd in ["forget", "unarchive"] {
+        let help = out(&run(home.path(), &[cmd, "--help"]));
+        assert!(help.contains("<ID>"), "{cmd} takes an id: {help}");
+    }
+    assert!(out(&run(home.path(), &["forget", "--help"])).contains("--reason"));
+    // What the README says a re-put is: a new chunk, same id, version 1, no old history, no links.
+    let a = put(home.path(), "alpha note");
+    let b = put(home.path(), "beta note");
+    assert!(
+        run(home.path(), &["link", &a, "Related", &b])
+            .status
+            .success()
+    );
+    assert!(run(home.path(), &["forget", &a]).status.success());
+    let got = run(home.path(), &["get", &a]);
+    assert!(
+        format!("{}{}", out(&got), err(&got)).contains("forgotten"),
+        "a forgotten id still answers forgotten"
+    );
+    assert_eq!(put(home.path(), "alpha note"), a, "the same id");
+    let history = out(&run(home.path(), &["history", &a]));
+    assert_eq!(history.lines().count(), 1, "one version only: {history}");
+    assert!(history.starts_with("v1 "), "{history}");
+    assert!(out(&run(home.path(), &["links", &a])).trim().is_empty());
+    assert!(out(&run(home.path(), &["links", &b])).trim().is_empty());
+}
