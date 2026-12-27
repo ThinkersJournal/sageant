@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The EasyAnts hub card now explains the words its example uses (a chunk is one stored note; a forgotten note leaves a marker) and says the example keeps its store in memory. The earlier card sentence called the store durable next to that example, which was incorrect; it now says what the example shows. A test keeps the card and the example in step.
+- The EasyAnts hub card now explains the words its example uses (a chunk is one stored note; a forgotten note leaves a marker) and says the example keeps its store in memory. In 0.5.0 and 0.5.9 the card called the store durable next to an example that keeps it in memory; that was incorrect; it now says what the example shows.
 
 ## 0.7.2 - 2026-12-27 (allocated by pm-assist; message wording, docs and dependency floors)
 
