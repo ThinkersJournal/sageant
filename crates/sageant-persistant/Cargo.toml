@@ -11,8 +11,8 @@ keywords = ["knowledge-base", "persistence", "sqlite", "key-value", "ai-agents"]
 categories = ["database-implementations"]
 
 [dependencies]
-sageant = { path = "../..", version = "0.7.1" }
-sageant-lexical = { path = "../sageant-lexical", version = "0.7.1" }
+sageant = { path = "../..", version = "0.7.2" }
+sageant-lexical = { path = "../sageant-lexical", version = "0.7.2" }
 persistant = { version = "0.30.21", features = ["registry-sqlite", "text-index"] }
 getrandom = "0.4"
 

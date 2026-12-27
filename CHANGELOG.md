@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.2 - 2026-12-27 (allocated by pm-assist; message wording, docs and dependency floors)
 
 - The forget help and README now say that putting the same text again stores it again. The earlier wording of the forget help ("Forgetting is one way: the chunk cannot be fetched again") was incorrect; it now says that forget makes the chunk unretrievable and putting the same text again stores it again.
 
