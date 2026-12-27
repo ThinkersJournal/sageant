@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The EasyAnts hub card now explains the words its example uses (a chunk is one stored note; a forgotten note leaves a marker) and says the example keeps its store in memory. The earlier card sentence called the store durable next to that example, which was incorrect; it now says what the example shows. A test keeps the card and the example in step.
+
 ## 0.7.2 - 2026-12-27 (allocated by pm-assist; message wording, docs and dependency floors)
 
 - The forget help and README now say that putting the same text again stores it again. The earlier wording of the forget help ("Forgetting is one way: the chunk cannot be fetched again") was incorrect; it now says that forget makes the chunk unretrievable and putting the same text again stores it again.

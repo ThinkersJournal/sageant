@@ -67,3 +67,23 @@ fn the_example_the_card_shows_runs_and_its_assertions_hold() {
         .unwrap();
     assert!(status.success());
 }
+
+#[test]
+fn the_card_does_not_call_the_store_durable_while_its_example_keeps_it_in_memory() {
+    let card = card();
+    let text =
+        fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/examples/hello.rs")).unwrap();
+    assert!(
+        text.contains("MemoryStore"),
+        "the example changed; re-read the card"
+    );
+    assert!(
+        text.contains("in memory"),
+        "the example must say it is in memory"
+    );
+    assert!(
+        !field(&card, "sentence").to_lowercase().contains("durable"),
+        "the card sentence promises durability that the example does not show"
+    );
+    assert!(text.contains("a chunk is one stored note"));
+}
