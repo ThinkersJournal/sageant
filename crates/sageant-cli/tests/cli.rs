@@ -2447,6 +2447,7 @@ fn the_readme_says_what_forget_unarchive_and_a_re_put_do_and_the_runs_agree() {
     assert_eq!(put(home.path(), "gamma note"), id);
     let back = run(home.path(), &["get", &id]);
     assert!(back.status.success() && out(&back).contains("gamma note"));
+}
 
 // ---- README claim: pins and budgets are not in `export` ----
 
