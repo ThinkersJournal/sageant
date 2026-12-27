@@ -2330,3 +2330,37 @@ fn forget_help_says_putting_the_same_text_again_stores_it_again() {
         out(&got)
     );
 }
+
+/// `maintain` archives the chunk of lowest worth first, not the oldest: two older chunks that link to each other are
+/// worth more than a newer chunk with no links, so the newer one goes.
+#[test]
+fn maintain_archives_the_chunk_of_lowest_worth_first_not_the_oldest() {
+    let home = tempfile::tempdir().unwrap();
+    let a = put(home.path(), "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"); // 30 bytes, oldest
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    let b = put(home.path(), "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"); // 30 bytes
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    let lone = put(home.path(), "cccccccccccccccccccccccccccccc"); // 30 bytes, newest, no links
+    assert!(
+        run(home.path(), &["link", &a, "Related", &b])
+            .status
+            .success()
+    );
+    assert!(
+        run(home.path(), &["budget", "notes", "100"])
+            .status
+            .success()
+    );
+    // 90 of 100 is over the mark; one archive brings it to 60, under the 65 target.
+    let done = run(home.path(), &["maintain"]);
+    assert!(done.status.success(), "{}", err(&done));
+    assert!(out(&done).contains("archived 1"), "{}", out(&done));
+    let status = |id: &str| out(&run(home.path(), &["get", id]));
+    assert!(
+        status(&lone).contains("status: Archived"),
+        "{}",
+        status(&lone)
+    );
+    assert!(!status(&a).contains("status: Archived"), "{}", status(&a));
+    assert!(!status(&b).contains("status: Archived"), "{}", status(&b));
+}
