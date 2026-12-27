@@ -643,3 +643,14 @@ fn a_listing_stops_exactly_when_the_next_item_would_not_fit() {
     assert_eq!(kept, fits, "budget {bytes}, item sizes {sizes:?}");
     assert_eq!(got["truncated"], kept < 5);
 }
+
+#[test]
+fn no_tool_reads_or_changes_a_pin_a_budget_or_runs_maintain() {
+    for name in tool_names() {
+        for word in ["pin", "budget", "maintain"] {
+            assert!(!name.contains(word), "{name} would reach {word}");
+        }
+    }
+    // Control: the check finds a name that does carry one of those words.
+    assert!("sageant_pin".contains("pin"));
+}

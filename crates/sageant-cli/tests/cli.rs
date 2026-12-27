@@ -2447,4 +2447,40 @@ fn the_readme_says_what_forget_unarchive_and_a_re_put_do_and_the_runs_agree() {
     assert_eq!(put(home.path(), "gamma note"), id);
     let back = run(home.path(), &["get", &id]);
     assert!(back.status.success() && out(&back).contains("gamma note"));
+
+// ---- README claim: pins and budgets are not in `export` ----
+
+#[test]
+fn an_export_carries_no_pin_and_no_budget_and_an_import_sets_none() {
+    let home = tempfile::tempdir().unwrap();
+    let id = put(home.path(), "a pinned chunk under a budget");
+    assert!(
+        run(home.path(), &["budget", "notes", "1000000"])
+            .status
+            .success()
+    );
+    assert!(run(home.path(), &["pin", &id]).status.success());
+    // Control: both are set here, so the settings exist to be left out.
+    assert!(out(&run(home.path(), &["budget"])).contains("notes"));
+    let dump = export(home.path());
+    for line in dump.lines().skip(1) {
+        let v: serde_json::Value = serde_json::from_str(line).unwrap();
+        let kind = v["type"].as_str().unwrap();
+        assert!(
+            ["chunk", "link", "share", "remote_link"].contains(&kind),
+            "an export line of type {kind}: {line}"
+        );
+    }
+    let file = home.path().join("dump.jsonl");
+    std::fs::write(&file, &dump).unwrap();
+    let fresh = tempfile::tempdir().unwrap();
+    assert!(
+        run(fresh.path(), &["import", file.to_str().unwrap()])
+            .status
+            .success()
+    );
+    assert!(
+        !out(&run(fresh.path(), &["budget"])).contains("notes"),
+        "an import sets no budget"
+    );
 }
