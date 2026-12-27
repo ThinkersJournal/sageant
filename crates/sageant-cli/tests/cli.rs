@@ -2485,3 +2485,34 @@ fn an_export_carries_no_pin_and_no_budget_and_an_import_sets_none() {
         "an import sets no budget"
     );
 }
+
+// ---- README claims: what put prints, where an id comes from ----
+
+#[test]
+fn the_readme_says_what_put_prints_and_that_an_id_comes_from_text_and_collection() {
+    let readme =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../README.md")).unwrap();
+    for said in [
+        "prints the new chunk's full 64-character id, and says `stored in notes (version 1)`",
+        "a chunk's id comes from its text and its collection",
+        "No sageant command shows or lowers the marker",
+    ] {
+        assert!(readme.contains(said), "README lacks {said:?}");
+    }
+    let home = tempfile::tempdir().unwrap();
+    let first = run(home.path(), &["put", "same text"]);
+    let id = out(&first).trim().to_owned();
+    assert_eq!(id.len(), 64, "the full id on stdout: {id:?}");
+    assert!(
+        err(&first).contains("stored in notes (version 1)"),
+        "{}",
+        err(&first)
+    );
+    assert_eq!(
+        put(home.path(), "same text"),
+        id,
+        "the same text and collection, the same id"
+    );
+    let other = run(home.path(), &["put", "same text", "--collection", "other"]);
+    assert_ne!(out(&other).trim(), id, "another collection, another id");
+}

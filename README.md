@@ -17,7 +17,7 @@ cargo install sageant-cli
 That puts a `sageant` program on your path. There is no setup step; the first command creates the store.
 
 ```
-sageant put "Owls hunt at night and see well in the dark"     # prints the new chunk's id, then where it was stored
+sageant put "Owls hunt at night and see well in the dark"     # prints the new chunk's full 64-character id, and says `stored in notes (version 1)`
 sageant search owls                                           # one line per hit: score, id, a snippet (higher scores match better; compare them within one search only)
 sageant get 0a02                                              # an id prefix is enough if it is unique
 sageant add ~/notes                                           # put a folder of .txt and .md files (never reads outside it)
@@ -57,7 +57,7 @@ them all.
 A note on what is shared: `forget` and `purge` act on this store only. Anything you have exported, copied or published outside it should be assumed to stay known: what has been communicated cannot be stopped from circulating, and sageant does not try to engineer around that. Data leave a store only through `export`, the commands that print it and the MCP tools you grant. (`sageant share` only lists a chunk in another collection of the same store; it sends nothing out.)
 
 After a `forget`, `sageant get <id>` and `sageant history <id>` answer "that chunk was forgotten (it is unretrievable)", and `list` and `search` no longer show it: the tombstone is what makes
-that answer possible, and it holds no text. `forget` makes the chunk unretrievable; putting the same text again stores it again as a new chunk under the same id: version 1, with none of the old history, links or trust.
+that answer possible, and it holds no text. `forget` makes the chunk unretrievable; putting the same text again stores it again as a new chunk under the same id (a chunk's id comes from its text and its collection, so the same text in the same collection always has the same id): version 1, with none of the old history, links or trust.
 
 ## Keeping within a budget
 
@@ -79,7 +79,7 @@ A chunk can link to a chunk in a different store, named by an address: `sageant:
 - Four kinds may cross graphs: `Cites`, `Related`, `CorroboratedBy` and `ContradictedBy`. `PartOf` and `DerivedFrom` are refused, since they say a chunk is made of or built from another one in the same store.
 - A link may carry a stub: a short label and snippet copied from the other graph. It is that graph's claim, not a fact: it is screened for secrets, capped at 120 and 400 bytes, and never checked against the target. A pin is checked only for `sha-256` (other algorithms read as unverifiable).
 - A chunk holds at most 64 remote links. `forget` and `purge` remove a chunk's remote links and stubs from this store and nothing elsewhere.
-- The first remote link raises the store's format marker (a number kept in the store that says which sageant features have written to it) to 2. A build older than 0.4.5 does not check the marker, so keep it away from a store that has remote links.
+- The first remote link raises the store's format marker (a number kept in the store that says which sageant features have written to it) to 2. No sageant command shows or lowers the marker. A build older than 0.4.5 does not check the marker, so keep it away from a store that has remote links.
 
 ## Sharing by reference
 
