@@ -379,3 +379,41 @@ fn only_part_of_and_derived_from_hold_a_chunk_back() {
         vec![cited]
     );
 }
+
+/// Design note section 7 (X4): a remote link changes no `maintain` result. The chunk the plan would archive first keeps
+/// its place in the plan however many links into other graphs it carries, since those are claims, not neighbours.
+#[test]
+fn remote_links_do_not_change_what_maintain_plans() {
+    use sageant::{Address, GraphId, Pin, Stub};
+    let mut s = MemoryStore::new();
+    s.set_budget("n", Some(100)).unwrap();
+    let a = put(&mut s, 'a', 40, 1);
+    let b = put(&mut s, 'b', 40, 2);
+    let c = put(&mut s, 'c', 40, 3);
+    let before = archived(&maintainer(&s, params()).plan(&s).unwrap());
+    assert!(!before.is_empty(), "120 of 100 bytes must plan an archive");
+    let victim = before[0].clone();
+    assert!([&a, &b, &c].contains(&&victim));
+    for (i, kind) in [
+        LinkKind::Cites,
+        LinkKind::Related,
+        LinkKind::CorroboratedBy,
+        LinkKind::ContradictedBy,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let far = sageant::sha256_hex(format!("far{i}").as_bytes());
+        let target = Address::new(
+            GraphId::from_seed(b"other"),
+            ChunkId::parse(&far).unwrap(),
+            Some(Pin::sha256(1, &far).unwrap()),
+        );
+        let stub = Stub::new("their title", "their snippet").unwrap();
+        s.link_remote(&victim, kind, &target, Some(stub), Timestamp(5))
+            .unwrap();
+    }
+    assert_eq!(s.remote_links_from(&victim).unwrap().len(), 4);
+    let after = archived(&maintainer(&s, params()).plan(&s).unwrap());
+    assert_eq!(before, after);
+}
