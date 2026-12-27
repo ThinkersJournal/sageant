@@ -2416,7 +2416,8 @@ fn the_readme_says_what_forget_unarchive_and_a_re_put_do_and_the_runs_agree() {
         std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../README.md")).unwrap();
     for said in [
         "`link`, `archive` and `unarchive` print nothing when they work",
-        "`forget` prints one line saying what was done (`forgotten: <id> is ...`)",
+        "forgotten: <id> is erased from the store files (its bytes were zeroed as they were freed). Copies your file system, snapshots or backups keep are not touched.",
+        "forgotten: <id> is now unretrievable, not erased: its stored copy was overwritten where the database allows it, but this database can leave stale fragments of it in the file.",
         "that chunk was forgotten",
         "the tombstone no longer answers for that id",
         "marker to 2, as the first remote link does",
@@ -2436,6 +2437,11 @@ fn the_readme_says_what_forget_unarchive_and_a_re_put_do_and_the_runs_agree() {
         out(&f)
     );
     assert_eq!(out(&f).lines().count(), 1, "one line");
+    // The README quotes the line with `<id>` for the id; the run must print exactly that sentence.
+    assert_eq!(
+        out(&f).trim_end(),
+        "forgotten: <id> is erased from the store files (its bytes were zeroed as they were freed). Copies your file system, snapshots or backups keep are not touched.".replace("<id>", &id)
+    );
     let gone = run(home.path(), &["get", &id]);
     assert!(!gone.status.success() && err(&gone).contains("that chunk was forgotten"));
     assert_eq!(put(home.path(), "gamma note"), id);
