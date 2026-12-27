@@ -15,7 +15,7 @@ Add these to `Cargo.toml` (the example imports from all three; `persistant` is a
 ```toml
 sageant = "0.7"
 sageant-persistant = "0.7"
-persistant = { version = "0.29", features = ["registry-sqlite"] }
+persistant = { version = "0.30", features = ["registry-sqlite"] }
 ```
 
 Run this inside `fn main()`. It creates `sageant.db` in the current directory. `NewChunk::new(collection, kind, content, origin, source)` takes the collection name, a free-text kind, the text, who it came from, and a free-text source label. `Timestamp(1)` is the creation time you supply; the store keeps it with the chunk and returns it from `created_at()`.

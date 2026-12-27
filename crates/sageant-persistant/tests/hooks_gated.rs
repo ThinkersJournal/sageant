@@ -22,7 +22,7 @@ fn check(name: &str, feature: bool, body: &str) -> (bool, String) {
         format!(
             "[package]\nname = \"downstream\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n[workspace]\n\n\
              [dependencies]\nsageant-persistant = {{ path = \"{here}\"{features} }}\n\
-             persistant = {{ version = \"0.29.2\", features = [\"registry-sqlite\", \"text-index\"] }}\n"
+             persistant = {{ version = \"0.30.21\", features = [\"registry-sqlite\", \"text-index\"] }}\n"
         ),
     )
     .unwrap();

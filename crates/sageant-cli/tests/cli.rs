@@ -1904,3 +1904,429 @@ fn the_first_trust_save_raises_the_store_format_marker_to_two() {
     assert!(o.status.success(), "{}", err(&o));
     assert_eq!(format_marker(home.path()), Some(2));
 }
+
+/// `get --version N` shows that version, not the current one; a version that does not exist is refused.
+#[test]
+fn get_with_a_version_shows_that_version_and_not_the_current_one() {
+    let a = tempfile::tempdir().unwrap();
+    let b = tempfile::tempdir().unwrap();
+    let id = put(a.path(), "version one");
+    let dump = format!(
+        "{{\"sageant_export\":1}}\n{}",
+        [
+            serde_json::json!({"type":"chunk","id":id,"version":1,"collection":"notes","kind":"note","content":"version one","origin":"User","source":"cli","status":"Active","created_at":1}),
+            serde_json::json!({"type":"chunk","id":id,"version":2,"collection":"notes","kind":"note","content":"version two","origin":"User","source":"cli","status":"Active","created_at":2}),
+        ]
+        .iter()
+        .map(|v| format!("{v}\n"))
+        .collect::<String>()
+    );
+    let file = a.path().join("two.jsonl");
+    std::fs::write(&file, dump).unwrap();
+    assert!(
+        run(b.path(), &["import", file.to_str().unwrap()])
+            .status
+            .success()
+    );
+    let current = out(&run(b.path(), &["get", &id]));
+    assert!(
+        current.contains("version: 2") && current.contains("version two"),
+        "{current}"
+    );
+    let first = run(b.path(), &["get", &id, "--version", "1"]);
+    assert!(first.status.success(), "{}", err(&first));
+    let first = out(&first);
+    assert!(
+        first.contains("version: 1") && first.contains("version one"),
+        "{first}"
+    );
+    assert!(!first.contains("version two"), "{first}");
+    let missing = run(b.path(), &["get", &id, "--version", "9"]);
+    assert!(!missing.status.success(), "{}", out(&missing));
+}
+
+/// `search --limit N` shows at most N results; without it more come back.
+#[test]
+fn search_limit_shows_at_most_that_many_results() {
+    let home = tempfile::tempdir().unwrap();
+    let ids: Vec<String> = (0..3)
+        .map(|i| put(home.path(), &format!("limitword number {i}")))
+        .collect();
+    let shown = |args: &[&str]| {
+        let o = run(home.path(), args);
+        assert!(o.status.success(), "{}", err(&o));
+        let text = out(&o);
+        ids.iter().filter(|id| text.contains(&id[..16])).count()
+    };
+    assert_eq!(shown(&["search", "limitword"]), 3);
+    assert_eq!(shown(&["search", "limitword", "--limit", "2"]), 2);
+    assert_eq!(shown(&["search", "limitword", "--limit", "1"]), 1);
+}
+
+/// `put -` reads the text from standard input, so it stores exactly what `put <text>` stores: the same id.
+#[test]
+fn put_dash_reads_the_text_from_standard_input() {
+    let home = tempfile::tempdir().unwrap();
+    let mut child = sageant(home.path())
+        .args(["put", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"text that came in on standard input")
+        .unwrap();
+    let piped = child.wait_with_output().unwrap();
+    assert!(piped.status.success(), "{}", err(&piped));
+    let id = out(&piped).trim().to_owned();
+    assert_eq!(id.len(), 64, "{id:?}");
+    let shown = out(&run(home.path(), &["get", &id]));
+    assert!(
+        shown.contains("text that came in on standard input"),
+        "{shown}"
+    );
+    let again = run(home.path(), &["put", "text that came in on standard input"]);
+    assert_eq!(out(&again).trim(), id, "the same text is the same chunk");
+}
+
+/// A link kind is spelled exactly; any other spelling is refused and nothing is linked.
+#[test]
+fn link_refuses_a_kind_it_does_not_know_and_links_nothing() {
+    let home = tempfile::tempdir().unwrap();
+    let a = put(home.path(), "one");
+    let b = put(home.path(), "two");
+    let bad = run(home.path(), &["link", &a, "Bogus", &b]);
+    assert!(!bad.status.success(), "{}", out(&bad));
+    assert!(
+        err(&bad).contains("Related"),
+        "names the kinds: {}",
+        err(&bad)
+    );
+    assert!(
+        !out(&run(home.path(), &["links", &a])).contains("Bogus"),
+        "nothing was linked"
+    );
+}
+
+/// A home that holds `put("version one")` with a second version `version two`, made by importing a hand-written export
+/// (the CLI has no way to write a second version).
+fn home_with_two_versions() -> (tempfile::TempDir, String) {
+    let a = tempfile::tempdir().unwrap();
+    let b = tempfile::tempdir().unwrap();
+    let id = put(a.path(), "version one");
+    let dump = format!(
+        "{{\"sageant_export\":1}}\n{}",
+        [
+            serde_json::json!({"type":"chunk","id":id,"version":1,"collection":"notes","kind":"note","content":"version one","origin":"User","source":"cli","status":"Active","created_at":1}),
+            serde_json::json!({"type":"chunk","id":id,"version":2,"collection":"notes","kind":"note","content":"version two","origin":"User","source":"cli","status":"Active","created_at":2}),
+        ]
+        .iter()
+        .map(|v| format!("{v}\n"))
+        .collect::<String>()
+    );
+    let file = a.path().join("two.jsonl");
+    std::fs::write(&file, dump).unwrap();
+    assert!(
+        run(b.path(), &["import", file.to_str().unwrap()])
+            .status
+            .success()
+    );
+    (b, id)
+}
+
+/// `share --pin N` shows that version in the other collection whatever the newest becomes; a plain `share` follows the
+/// newest version.
+#[test]
+fn a_pinned_share_shows_its_version_and_a_plain_share_follows_the_newest() {
+    let (home, id) = home_with_two_versions();
+    put_in(home.path(), "seed", "team");
+    let pinned = run(home.path(), &["share", &id, "team", "--pin", "1"]);
+    assert!(pinned.status.success(), "{}", err(&pinned));
+    let line = |h: &std::path::Path| {
+        out(&run(h, &["list", "--collection", "team"]))
+            .lines()
+            .find(|l| l.contains("[shared from notes]"))
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let shown = line(home.path());
+    assert!(
+        shown.contains("v1") && shown.contains("version one"),
+        "{shown}"
+    );
+    assert!(run(home.path(), &["unshare", &id, "team"]).status.success());
+    assert!(run(home.path(), &["share", &id, "team"]).status.success());
+    let shown = line(home.path());
+    assert!(
+        shown.contains("v2") && shown.contains("version two"),
+        "{shown}"
+    );
+}
+
+/// `unshare` removes the listing and nothing else: the chunk is still there in its home collection.
+#[test]
+fn unshare_leaves_the_chunk_itself_readable_and_listed_at_home() {
+    let home = tempfile::tempdir().unwrap();
+    let id = put(home.path(), "stays where it is");
+    put_in(home.path(), "seed", "team");
+    assert!(run(home.path(), &["share", &id, "team"]).status.success());
+    assert!(run(home.path(), &["unshare", &id, "team"]).status.success());
+    let got = out(&run(home.path(), &["get", &id]));
+    assert!(
+        got.contains("stays where it is") && got.contains("collection: notes"),
+        "{got}"
+    );
+    assert!(
+        out(&run(home.path(), &["list", "--collection", "notes"])).contains(&id),
+        "still listed at home"
+    );
+    assert!(
+        !out(&run(home.path(), &["list", "--collection", "team"])).contains(&id),
+        "no longer listed in team"
+    );
+}
+
+/// `links` shows a link from the chunk and a link made to it, so the target side sees it too.
+#[test]
+fn links_shows_a_link_made_to_the_chunk_as_well_as_from_it() {
+    let home = tempfile::tempdir().unwrap();
+    let a = put(home.path(), "source chunk");
+    let b = put(home.path(), "target chunk");
+    assert!(
+        run(home.path(), &["link", &a, "Related", &b])
+            .status
+            .success()
+    );
+    let line = format!("{a} --Related--> {b}");
+    assert_eq!(out(&run(home.path(), &["links", &a])).trim(), line);
+    assert_eq!(
+        out(&run(home.path(), &["links", &b])).trim(),
+        line,
+        "the target sees the link made to it"
+    );
+}
+
+/// The README says `serve` run by hand with no client exits at once with this message.
+#[test]
+fn serve_with_no_client_exits_with_the_message_the_readme_quotes() {
+    let home = tempfile::tempdir().unwrap();
+    let o = run(home.path(), &["serve"]);
+    assert_eq!(o.status.code(), Some(1), "{}", err(&o));
+    assert!(
+        err(&o).contains("cannot start the MCP server: connection closed: initialize request"),
+        "{}",
+        err(&o)
+    );
+}
+
+/// `maintain` starts above 75% of a collection's budget and archives down to 65%. Exactly 75% is comfortable and one
+/// byte more is pressured; the target is 65% of the budget; the plan leaves the collection at or under it. (Which chunk
+/// goes first is not pinned here: these chunks are the same age.)
+#[test]
+fn maintain_starts_above_75_percent_and_aims_for_65_percent_of_the_budget() {
+    let home = tempfile::tempdir().unwrap();
+    for c in ['a', 'b', 'c'] {
+        put(home.path(), &c.to_string().repeat(250));
+    }
+    assert!(
+        run(home.path(), &["budget", "notes", "1000"])
+            .status
+            .success()
+    );
+    let at_the_mark = out(&run(home.path(), &["maintain", "--dry-run"]));
+    assert!(
+        at_the_mark.contains("750 of 1000 bytes active (comfortable), target 650"),
+        "{at_the_mark}"
+    );
+    assert!(at_the_mark.contains("would archive 0"), "{at_the_mark}");
+    put(home.path(), "d"); // 751 bytes: one over the mark
+    let over = out(&run(home.path(), &["maintain", "--dry-run"]));
+    assert!(
+        over.contains("751 of 1000 bytes active (pressured), target 650"),
+        "{over}"
+    );
+    let leaving: u64 = over
+        .split("leaving ")
+        .nth(1)
+        .and_then(|r| r.split(' ').next())
+        .and_then(|n| n.parse().ok())
+        .unwrap_or_else(|| panic!("no 'leaving N bytes' in {over}"));
+    assert!(leaving <= 650, "the plan reaches the target: {over}");
+    assert!(
+        over.contains("would archive 1"),
+        "no more than needed: {over}"
+    );
+}
+
+/// `--home DIR` puts the store in DIR for the commands that need no other argument, even when `SAGEANT_HOME` names
+/// another directory: the store appears in DIR and not in the one the environment names. (The README's list of commands is
+/// checked against `--help` elsewhere; this is the effect.)
+#[test]
+fn home_puts_the_store_where_it_says_and_not_where_the_environment_says() {
+    for cmd in [
+        &["list"][..],
+        &["info"],
+        &["budget"],
+        &["reindex"],
+        &["export"],
+        &["maintain", "--dry-run"],
+    ] {
+        let env_home = tempfile::tempdir().unwrap();
+        let flag_home = tempfile::tempdir().unwrap();
+        let o = sageant(env_home.path())
+            .arg("--home")
+            .arg(flag_home.path())
+            .args(cmd)
+            .output()
+            .unwrap();
+        assert!(o.status.success(), "{cmd:?}: {}", err(&o));
+        assert!(
+            flag_home.path().join("backend").exists(),
+            "{cmd:?}: the store is in the --home directory"
+        );
+        assert!(
+            !env_home.path().join("backend").exists(),
+            "{cmd:?}: nothing was written where SAGEANT_HOME points"
+        );
+    }
+}
+
+/// `add` takes `txt` and `md` files by default (whatever the case of the extension), gives them the kind `note` unless
+/// `--kind` says otherwise, and takes other extensions only when `--ext` names them.
+#[test]
+fn add_takes_txt_and_md_by_default_and_gives_them_the_kind_asked_for() {
+    let folder = tempfile::tempdir().unwrap();
+    for (name, text) in [
+        ("a.txt", "plain text body"),
+        ("b.md", "markdown body"),
+        ("c.TXT", "shouting extension body"),
+        ("d.rs", "rust source body"),
+    ] {
+        std::fs::write(folder.path().join(name), text).unwrap();
+    }
+    let dir = folder.path().to_str().unwrap();
+
+    let default = tempfile::tempdir().unwrap();
+    let o = run(default.path(), &["add", dir]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert!(err(&o).contains("added 3 "), "{}", err(&o));
+    let listed = out(&run(default.path(), &["list"]));
+    assert_eq!(listed.lines().count(), 3, "{listed}");
+    assert!(
+        listed.lines().all(|l| l.contains("notes/note")),
+        "the default kind is note: {listed}"
+    );
+    assert!(
+        !listed.contains("rust source body"),
+        "control: .rs is left out"
+    );
+
+    let kinded = tempfile::tempdir().unwrap();
+    assert!(
+        run(kinded.path(), &["add", dir, "--kind", "doc"])
+            .status
+            .success()
+    );
+    let listed = out(&run(kinded.path(), &["list"]));
+    assert!(
+        listed.lines().count() == 3 && listed.lines().all(|l| l.contains("notes/doc")),
+        "{listed}"
+    );
+
+    let only_rs = tempfile::tempdir().unwrap();
+    assert!(
+        run(only_rs.path(), &["add", dir, "--ext", "rs"])
+            .status
+            .success()
+    );
+    let listed = out(&run(only_rs.path(), &["list"]));
+    assert!(
+        listed.lines().count() == 1 && listed.contains("rust source body"),
+        "{listed}"
+    );
+}
+
+/// Each `search` line is a score, the chunk id and a snippet, in that order; a long text is cut with `...`, a short one
+/// is shown whole. (The score's value is the retriever's business, so only its shape is pinned.)
+#[test]
+fn a_search_line_is_a_score_then_the_chunk_id_then_a_snippet() {
+    let home = tempfile::tempdir().unwrap();
+    let long = "ownership is the rule the borrow checker enforces across every Rust program you will write";
+    let short = "ownership in brief";
+    let long_id = put(home.path(), long);
+    let short_id = put(home.path(), short);
+    put(home.path(), "tomatoes need sun and water");
+    let found = out(&run(home.path(), &["search", "ownership"]));
+    let lines: Vec<&str> = found.lines().collect();
+    assert_eq!(lines.len(), 2, "{found}");
+    let by_id = |id: &str| {
+        lines
+            .iter()
+            .find(|l| l.contains(id))
+            .unwrap_or_else(|| panic!("no line for {id} in {found}"))
+            .to_string()
+    };
+    for (id, text, cut) in [(&long_id, long, true), (&short_id, short, false)] {
+        let line = by_id(id);
+        let mut parts = line.trim_start().splitn(3, "  ");
+        let score: u32 = parts
+            .next()
+            .unwrap()
+            .parse()
+            .unwrap_or_else(|_| panic!("score first: {line}"));
+        assert!(score > 0, "{line}");
+        assert_eq!(
+            parts.next().unwrap(),
+            id,
+            "the id is the second column: {line}"
+        );
+        let snippet = parts.next().unwrap();
+        if cut {
+            assert!(snippet.ends_with("..."), "a long text is cut: {line}");
+            assert!(snippet.len() < text.len(), "{line}");
+            assert!(
+                text.starts_with(snippet.trim_end_matches("...").trim_end()),
+                "{line}"
+            );
+        } else {
+            assert_eq!(snippet, text, "a short text is whole: {line}");
+        }
+    }
+}
+
+#[test]
+fn forget_help_says_putting_the_same_text_again_stores_it_again() {
+    let home = tempfile::tempdir().unwrap();
+    let help = out(&run(home.path(), &["forget", "--help"]));
+    assert!(
+        help.contains("unretrievable")
+            && help.contains("putting the same text again stores it again"),
+        "{help}"
+    );
+    assert!(!help.contains("cannot be fetched again"), "{help}");
+
+    let id = put(home.path(), "a note to forget and write again");
+    assert!(run(home.path(), &["forget", &id]).status.success());
+    assert!(
+        !run(home.path(), &["get", &id]).status.success(),
+        "forgotten: get fails"
+    );
+    let again = run(home.path(), &["put", "a note to forget and write again"]);
+    assert!(again.status.success(), "{}", err(&again));
+    assert_eq!(out(&again).trim(), id, "the same text has the same id");
+    assert!(
+        err(&again).contains("stored in notes (version 1)"),
+        "{}",
+        err(&again)
+    );
+    let got = run(home.path(), &["get", &id]);
+    assert!(
+        got.status.success() && out(&got).contains("a note to forget and write again"),
+        "{}",
+        out(&got)
+    );
+}
