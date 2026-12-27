@@ -240,3 +240,52 @@ fn forget_and_purge_remove_the_remote_links_and_their_stubs_and_leave_other_chun
         "purging a live chunk removes its links"
     );
 }
+
+/// Design note section 7: a remote link changes no `derive_confidence`, `worth_of` or local link list. Evidence that
+/// lives in another graph is a claim, not a neighbour: it must not corroborate, contradict, or add worth here.
+#[test]
+fn a_remote_link_changes_no_confidence_worth_or_local_link_list() {
+    let mut s = MemoryStore::default();
+    let a = put(&mut s, "the claim");
+    let b = put(&mut s, "a neighbour");
+    s.link(&a, LinkKind::Related, &b, Timestamp(2)).unwrap();
+    let now = Timestamp(1_000);
+    let params = sageant::WorthParams::new(100);
+    let before = (
+        s.confidence(&a).unwrap(),
+        sageant::worth_of(&s, &a, now, &params).unwrap().score_bp(),
+        s.links_from(&a).unwrap().len(),
+        s.links_to(&b).unwrap().len(),
+    );
+    for (i, kind) in [
+        LinkKind::Cites,
+        LinkKind::Related,
+        LinkKind::CorroboratedBy,
+        LinkKind::ContradictedBy,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let stub = Stub::new("their title", "their snippet").unwrap();
+        s.link_remote(
+            &a,
+            kind,
+            &remote(b"other", &format!("far{i}")),
+            Some(stub),
+            Timestamp(3),
+        )
+        .unwrap();
+    }
+    assert_eq!(
+        s.remote_links_from(&a).unwrap().len(),
+        4,
+        "the links are there"
+    );
+    let after = (
+        s.confidence(&a).unwrap(),
+        sageant::worth_of(&s, &a, now, &params).unwrap().score_bp(),
+        s.links_from(&a).unwrap().len(),
+        s.links_to(&b).unwrap().len(),
+    );
+    assert_eq!(before, after);
+}
