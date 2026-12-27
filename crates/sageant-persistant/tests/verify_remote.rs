@@ -227,3 +227,30 @@ fn forgetting_the_source_removes_a_marked_link_from_both_keys() {
     p.forget(&a, "me", "gone", None, Timestamp(4)).unwrap();
     assert!(remote_records(&p).is_empty());
 }
+
+#[test]
+fn a_later_write_that_needs_an_older_marker_never_lowers_the_marker() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = open(&dir);
+    let t = pinned(THEIRS);
+    let a = linked(&p, &t, "hunt at night");
+    p.verify_remote_link(&a, LinkKind::Cites, &t, THEIRS, Timestamp(3))
+        .unwrap();
+    assert_eq!(p.store_format().unwrap(), Some(VERIFIED_FORMAT));
+    // A share and a second remote link each ask for format 2 (STORE_FORMAT), which is below the 3 the store has.
+    p.put(
+        NewChunk::new(
+            "other",
+            "k",
+            "something in another collection",
+            Origin::User,
+            "cli",
+        ),
+        Timestamp(4),
+    )
+    .unwrap();
+    p.share("other", &a, None, Timestamp(5)).unwrap();
+    linked(&p, &pinned("A second thing they hold."), "second");
+    assert!(STORE_FORMAT < VERIFIED_FORMAT);
+    assert_eq!(p.store_format().unwrap(), Some(VERIFIED_FORMAT));
+}
